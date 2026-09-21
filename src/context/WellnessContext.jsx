@@ -27,8 +27,11 @@ const STORAGE_KEY = 'healthsnap_wellness_data_v1';
 const ACTIVE_USER_KEY = 'healthsnap_active_user_email';
 
 // Scoped storage: each account gets its own keys so users never see another account's data.
+// When `email` is explicitly passed (including ''), it is used verbatim — no fallback to
+// the global ACTIVE_USER_KEY. That global key only applies to implicit reads (loadState),
+// so a stale tab can never write one account's data into another account's scope.
 const scopedKey = (suffix, email) => {
-  const e = (email || localStorage.getItem(ACTIVE_USER_KEY) || '')
+  const e = (email === undefined ? (localStorage.getItem(ACTIVE_USER_KEY) || '') : (email || ''))
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_.@-]/g, '_');
@@ -90,6 +93,13 @@ export function WellnessProvider({ children }) {
   // email starts with its own clean slate instead of the shared demo seed.
   const isScopedSession = () => !!localStorage.getItem(ACTIVE_USER_KEY);
 
+  // The email this browser session is scoped to. Held in React state (not just the
+  // global ACTIVE_USER_KEY) so this tab only ever reads/writes ITS account's keys,
+  // even if another tab changes the global key.
+  const [scopeEmail, setScopeEmail] = useState(() => {
+    try { return localStorage.getItem(ACTIVE_USER_KEY) || ''; } catch { return ''; }
+  });
+
   const [user, setUser] = useState(() => loadState('user', isScopedSession() ? EMPTY_USER : INITIAL_USER));
 
   const [wellnessScore, setWellnessScore] = useState(() => loadState('score', isScopedSession() ? EMPTY_WELLNESS_SCORE : INITIAL_WELLNESS_SCORE));
@@ -147,6 +157,10 @@ export function WellnessProvider({ children }) {
       .then(u => {
         setIsAuth(true);
         setAuthMode('backend');
+        if (u?.email) {
+          localStorage.setItem(ACTIVE_USER_KEY, u.email.trim().toLowerCase());
+          setScopeEmail(u.email.trim().toLowerCase());
+        }
         refreshDashboardFromBackend();
       })
       .catch(err => {
@@ -166,22 +180,23 @@ export function WellnessProvider({ children }) {
       });
   }, [refreshDashboardFromBackend]);
 
-  // Sync to localStorage (scoped per active user)
+  // Sync to localStorage (scoped to THIS session's email so another tab/account
+  // signing in can never cause one account's data to overwrite another's keys)
   useEffect(() => {
     try {
-      localStorage.setItem(scopedKey('user'), JSON.stringify(user));
-      localStorage.setItem(scopedKey('score'), JSON.stringify(wellnessScore));
-      localStorage.setItem(scopedKey('activity'), JSON.stringify(activity));
-      localStorage.setItem(scopedKey('sleep'), JSON.stringify(sleep));
-      localStorage.setItem(scopedKey('food'), JSON.stringify(foodLogs));
-      localStorage.setItem(scopedKey('journal'), JSON.stringify(journalEntries));
-      localStorage.setItem(scopedKey('patterns'), JSON.stringify(patterns));
-      localStorage.setItem(scopedKey('guidance'), JSON.stringify(guidance));
-      localStorage.setItem(scopedKey('notifications'), JSON.stringify(notifications));
+      localStorage.setItem(scopedKey('user', scopeEmail), JSON.stringify(user));
+      localStorage.setItem(scopedKey('score', scopeEmail), JSON.stringify(wellnessScore));
+      localStorage.setItem(scopedKey('activity', scopeEmail), JSON.stringify(activity));
+      localStorage.setItem(scopedKey('sleep', scopeEmail), JSON.stringify(sleep));
+      localStorage.setItem(scopedKey('food', scopeEmail), JSON.stringify(foodLogs));
+      localStorage.setItem(scopedKey('journal', scopeEmail), JSON.stringify(journalEntries));
+      localStorage.setItem(scopedKey('patterns', scopeEmail), JSON.stringify(patterns));
+      localStorage.setItem(scopedKey('guidance', scopeEmail), JSON.stringify(guidance));
+      localStorage.setItem(scopedKey('notifications', scopeEmail), JSON.stringify(notifications));
     } catch (e) {
       console.warn("Unable to save to localStorage:", e);
     }
-  }, [user, wellnessScore, activity, sleep, foodLogs, journalEntries, patterns, guidance, notifications]);
+  }, [user, wellnessScore, activity, sleep, foodLogs, journalEntries, patterns, guidance, notifications, scopeEmail]);
 
   // Apply theme to document
   useEffect(() => {
@@ -222,9 +237,12 @@ export function WellnessProvider({ children }) {
   // Each email loads only its own saved data; brand-new accounts start empty.
   const switchUserScope = useCallback((email) => {
     if (email) {
-      localStorage.setItem(ACTIVE_USER_KEY, email.trim().toLowerCase());
+      const e = email.trim().toLowerCase();
+      localStorage.setItem(ACTIVE_USER_KEY, e);
+      setScopeEmail(e);
     } else {
       localStorage.removeItem(ACTIVE_USER_KEY);
+      setScopeEmail('');
     }
     setUser(loadState('user', EMPTY_USER));
     setWellnessScore(loadState('score', EMPTY_WELLNESS_SCORE));
@@ -699,12 +717,22 @@ export function WellnessProvider({ children }) {
   // Logout function
   const logout = async () => {
     if (authMode === 'backend') {
-      await api.auth.logout();
+      try { await api.auth.logout(); } catch (err) { console.warn("Backend logout failed:", err); }
     }
     tokenStorage.clear();
+    localStorage.removeItem(ACTIVE_USER_KEY);
+    setScopeEmail('');
     setIsAuth(false);
     setAuthMode('demo');
     setUser(INITIAL_USER);
+    setWellnessScore(INITIAL_WELLNESS_SCORE);
+    setActivity(INITIAL_ACTIVITY);
+    setSleep(INITIAL_SLEEP);
+    setFoodLogs(INITIAL_FOOD_LOGS);
+    setJournalEntries(INITIAL_JOURNAL_ENTRIES);
+    setPatterns(INITIAL_PATTERNS);
+    setGuidance(INITIAL_GUIDANCE);
+    setNotifications(INITIAL_NOTIFICATIONS);
     setActiveView('landing');
     showToast("Logged out successfully.");
   };
@@ -728,6 +756,7 @@ export function WellnessProvider({ children }) {
     } else {
       localStorage.clear();
     }
+    setScopeEmail('');
     setIsAuth(false);
     setAuthMode('demo');
     setUser(INITIAL_USER);
