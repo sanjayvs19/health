@@ -260,6 +260,15 @@ export function WellnessProvider({ children }) {
     if (email) {
       const e = email.trim().toLowerCase();
       localStorage.setItem(ACTIVE_USER_KEY, e);
+      // Self-heal: if the saved data under this email actually belongs to a
+      // different account (corruption from an earlier version), wipe it so no
+      // other email's data can ever show up for the account that just signed in.
+      const storedUser = loadState('user', null);
+      if (storedUser && typeof storedUser === 'object' && storedUser.email &&
+          String(storedUser.email).trim().toLowerCase() !== e) {
+        ['user', 'score', 'activity', 'sleep', 'food', 'journal', 'patterns', 'guidance', 'notifications']
+          .forEach(suffix => localStorage.removeItem(scopedKey(suffix, e)));
+      }
       setScopeEmail(e);
     } else {
       localStorage.removeItem(ACTIVE_USER_KEY);
