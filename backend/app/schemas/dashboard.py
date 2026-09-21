@@ -10,12 +10,14 @@ from app.schemas.ai import AIPattern, AIGuidance
 
 class DashboardResponse(BaseModel):
     user: UserResponse
-    wellnessScore: Dict[str, Any]
-    activity: Dict[str, Any]
-    sleep: Dict[str, Any]
-    foodLogs: List[Dict[str, Any]]
-    journalEntries: List[Dict[str, Any]]
-    patterns: List[AIPattern]
-    guidance: List[AIGuidance]
-    notifications: List[Dict[str, Any]]
+    # Sections are null when the user has no recorded data yet — the frontend
+    # shows its own clean empty state instead of sample/seed values.
+    wellnessScore: Optional[Dict[str, Any]] = None
+    activity: Optional[Dict[str, Any]] = None
+    sleep: Optional[Dict[str, Any]] = None
+    foodLogs: List[Dict[str, Any]] = []
+    journalEntries: List[Dict[str, Any]] = []
+    patterns: List[AIPattern] = []
+    guidance: List[AIGuidance] = []
+    notifications: List[Dict[str, Any]] = []
     disclaimer: str = "HealthSnap is an AI-powered wellness awareness companion. It is not intended to provide medical advice, diagnosis, or treatment."
