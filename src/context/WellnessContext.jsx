@@ -67,7 +67,15 @@ export function WellnessProvider({ children }) {
   const [isAuth, setIsAuth] = useState(() => {
     return !!tokenStorage.get();
   });
-  const [activeView, setActiveView] = useState('landing');
+  // Resume the last active screen (kept per browser session) so reloading the
+  // site while logged in returns you to the app instead of the sign-in page.
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      return sessionStorage.getItem('healthsnap_last_view') || 'landing';
+    } catch {
+      return 'landing';
+    }
+  });
   const [theme, setTheme] = useState('light');
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -161,6 +169,8 @@ export function WellnessProvider({ children }) {
           localStorage.setItem(ACTIVE_USER_KEY, u.email.trim().toLowerCase());
           setScopeEmail(u.email.trim().toLowerCase());
         }
+        // Return to the app so reloading doesn't drop the user on the sign-in page.
+        setActiveView(prev => (prev === 'landing' ? 'dashboard' : prev));
         refreshDashboardFromBackend();
       })
       .catch(err => {
@@ -197,6 +207,17 @@ export function WellnessProvider({ children }) {
       console.warn("Unable to save to localStorage:", e);
     }
   }, [user, wellnessScore, activity, sleep, foodLogs, journalEntries, patterns, guidance, notifications, scopeEmail]);
+
+  // Remember the current screen while logged in so a reload resumes there.
+  useEffect(() => {
+    try {
+      if (activeView && activeView !== 'landing') {
+        sessionStorage.setItem('healthsnap_last_view', activeView);
+      }
+    } catch (e) {
+      // sessionStorage unavailable — ignore
+    }
+  }, [activeView]);
 
   // Apply theme to document
   useEffect(() => {
@@ -721,6 +742,7 @@ export function WellnessProvider({ children }) {
     }
     tokenStorage.clear();
     localStorage.removeItem(ACTIVE_USER_KEY);
+    sessionStorage.removeItem('healthsnap_last_view');
     setScopeEmail('');
     setIsAuth(false);
     setAuthMode('demo');
@@ -757,6 +779,7 @@ export function WellnessProvider({ children }) {
       localStorage.clear();
     }
     setScopeEmail('');
+    sessionStorage.removeItem('healthsnap_last_view');
     setIsAuth(false);
     setAuthMode('demo');
     setUser(INITIAL_USER);
