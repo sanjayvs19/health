@@ -1,38 +1,50 @@
+# Render Blueprint: ONE web service that runs the API and serves the website.
+# (Render cannot inject a service's public URL into another service at build time -
+# `fromService` has no `url` property - which is why the old two-service setup
+# needed hard-coded URLs. A single service has nothing to wire together.)
+#
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repo.
 services:
-  # ── Backend (FastAPI) ──────────────────────────────────────────────────────
   - type: web
-    name: healthsnap-api
-    runtime: python
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    # Persistent disk so SQLite data survives redeploys
+    name: healthsnap
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # A persistent disk (needed to keep SQLite data across deploys) requires a paid plan.
+    # To stay on the free plan instead: delete the `disk:` block, set `plan: free`, and
+    # set DATABASE_URL to a hosted PostgreSQL (Neon, Supabase, ...). Free services sleep
+    # after ~15 min idle, so the first visit can take up to a minute.
+    plan: starter
+    healthCheckPath: /api/health
     disk:
-      name: healthsnap-db
+      name: healthsnap-data
       mountPath: /data
       sizeGB: 1
     envVars:
-      - key: DATABASE_URL
-        value: sqlite:////data/healthsnap.db        # absolute path on the disk
+      - key: ENVIRONMENT
+        value: production
       - key: SECRET_KEY
-        generateValue: true                          # Render auto-generates a secure secret
-      - key: ALGORITHM
-        value: HS256
+        generateValue: true          # Render creates a strong random value once
+      - key: DATABASE_URL
+        value: sqlite:////data/healthsnap.db
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: 1440
-      # Allow requests from the deployed frontend (update if your frontend URL changes)
-      - key: FRONTEND_CORS_ORIGINS
-        value: '["https://healthsnap-omega.vercel.app","http://localhost:5173","http://localhost:3000"]'
-
-  # ── Frontend (Vite / React — Static Site) ─────────────────────────────────
-  - type: static
-    name: healthsnap-frontend
-    buildCommand: npm install && npm run build
-    staticPublishPath: dist
-    envVars:
-      # Automatically set to the backend service's public URL at build time
-      - key: VITE_API_URL
-        fromService:
-          name: healthsnap-api
-          type: web
-          property: url
+        value: "1440"
+      # Photo analysis of meals (optional). Render asks for the key when the Blueprint is
+      # created; leave it empty and users simply type their meal values in.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FOOD_AI_DAILY_LIMIT
+        value: "15"
+      - key: FOOD_AI_GLOBAL_DAILY_LIMIT
+        value: "300"
+      # Password-reset e-mail. Render asks for these when the Blueprint is created;
+      # leave SMTP_HOST empty to run without e-mail (password reset is then disabled).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false

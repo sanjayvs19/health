@@ -19,16 +19,44 @@ import {
   X
 } from 'lucide-react';
 
-export default function SnapFoodView() {
-  const { addFoodLog, setActiveView } = useWellness();
+// Phones take 4-12 MB photos. The server only needs a small one, so shrink it here:
+// faster upload, cheaper analysis, and it stays under the model's 5 MB image limit.
+const shrinkImage = (file, maxSide = 1280, quality = 0.85) =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(
+        (blob) => resolve(blob ? new File([blob], 'meal.jpg', { type: 'image/jpeg' }) : file),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
 
-  // Selected food item or custom upload
-  const [selectedFood, setSelectedFood] = useState(FOOD_PRESETS[0]);
+export default function SnapFoodView() {
+  const { addFoodLog, setActiveView, showToast, authMode } = useWellness();
+
+  // The meal being logged. Stays null until the user picks a photo or a common meal,
+  // so nothing is ever saved to the diary that the user did not choose.
+  const [meal, setMeal] = useState(null);
   const [customImage, setCustomImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisStep, setAnalysisStep] = useState(0);
-  const [hasAnalyzed, setHasAnalyzed] = useState(true);
   const [savedToDiary, setSavedToDiary] = useState(false);
+  const [notice, setNotice] = useState('');
+  // null = unknown (demo mode / not loaded yet); otherwise what the server says about AI estimates
+  const [aiStatus, setAiStatus] = useState(null);
 
   const fileInputRef = useRef(null);
   const videoRef = useRef(null);
@@ -36,78 +64,82 @@ export default function SnapFoodView() {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
 
-  const analysisStages = [
-    "📷 Collecting visual signals & segmenting meal items...",
-    "🧠 Performing neural volume & density estimation...",
-    "✨ Synthesizing nutrient balance & macro breakdown..."
-  ];
+  const refreshAiStatus = () => {
+    if (authMode !== 'backend') return;
+    api.food.analyzeStatus().then(setAiStatus).catch(() => setAiStatus(null));
+  };
 
-  const triggerAnalysis = (foodItem, customImgUrl = null) => {
-    setIsAnalyzing(true);
-    setHasAnalyzed(false);
+  useEffect(refreshAiStatus, [authMode]);
+
+  const toNumber = (v) => Math.max(0, Number(v) || 0);
+  const updateMeal = (patch) => {
+    setMeal((prev) => ({ ...prev, ...patch }));
     setSavedToDiary(false);
-    setAnalysisStep(0);
+  };
 
-    if (customImgUrl) {
-      setCustomImage(customImgUrl);
-      setSelectedFood({
-        id: `custom-${Date.now()}`,
-        name: "Custom Food Plate",
-        category: "Visual Meal Scan",
-        image: customImgUrl,
-        detectedItems: ["Rice", "Chicken", "Vegetables", "Sesame Seasoning"],
-        calories: 620,
-        protein: 32,
-        carbs: 70,
-        fat: 18,
-        fiber: 6,
-        suggestion: "Your meal contains a good protein source. Consider adding more vegetables and maintaining balanced portions."
-      });
-    } else {
-      setSelectedFood(foodItem);
-      setCustomImage(null);
-    }
-
-    // Simulate multi-stage AI reasoning
-    setTimeout(() => setAnalysisStep(1), 700);
-    setTimeout(() => setAnalysisStep(2), 1400);
-    setTimeout(() => {
-      setIsAnalyzing(false);
-      setHasAnalyzed(true);
-    }, 2100);
+  const loadPreset = (preset) => {
+    setMeal({ ...preset });
+    setCustomImage(null);
+    setSavedToDiary(false);
+    setNotice('Typical values for this kind of meal - adjust them to match what you actually ate.');
   };
 
   const analyzeImage = async (previewUrl, file) => {
     setCustomImage(previewUrl);
-    setIsAnalyzing(true);
-    setHasAnalyzed(false);
     setSavedToDiary(false);
-    setAnalysisStep(0);
+    setIsAnalyzing(true);
+    setNotice('');
+
+    const blank = {
+      id: `custom-${Date.now()}`,
+      name: '',
+      category: 'Balanced Meal',
+      image: previewUrl,
+      detectedItems: [],
+      calories: '',
+      protein: '',
+      carbs: '',
+      fat: '',
+      fiber: '',
+      suggestion: ''
+    };
+
+    // Demo mode has no account, so the server would just answer "not signed in".
+    if (authMode !== 'backend') {
+      setMeal(blank);
+      setNotice('Photo analysis is not available in demo mode. Add the meal details below, or create an account to keep a real food diary.');
+      setIsAnalyzing(false);
+      return;
+    }
 
     try {
-      const res = await api.food.analyze(file);
-      setAnalysisStep(1);
-      setTimeout(() => setAnalysisStep(2), 500);
-      setTimeout(() => {
-        setSelectedFood({
-          id: `custom-${Date.now()}`,
-          name: res.food_name,
-          category: res.category,
-          image: previewUrl,
-          detectedItems: res.detected_items || ["Balanced Plate", "Protein", "Fiber"],
-          calories: res.nutrition?.calories || 520,
-          protein: res.nutrition?.protein || 24,
-          carbs: res.nutrition?.carbohydrates || 58,
-          fat: res.nutrition?.fat || 16,
-          fiber: res.nutrition?.fiber || 6,
-          suggestion: res.suggestion || "Nutrient-balanced meal recorded."
-        });
-        setIsAnalyzing(false);
-        setHasAnalyzed(true);
-      }, 1100);
+      const res = await api.food.analyze(await shrinkImage(file));
+      setMeal({
+        ...blank,
+        name: res.food_name || '',
+        category: res.category || blank.category,
+        detectedItems: res.detected_items || [],
+        calories: res.nutrition?.calories ?? '',
+        protein: res.nutrition?.protein ?? '',
+        carbs: res.nutrition?.carbohydrates ?? '',
+        fat: res.nutrition?.fat ?? '',
+        fiber: res.nutrition?.fiber ?? '',
+        suggestion: res.suggestion || ''
+      });
+      const sure = res.confidence != null ? ` (about ${Math.round(res.confidence * 100)}% confident)` : '';
+      setNotice(`AI estimate from your photo${sure}. Portions and hidden ingredients can't be seen exactly, so please check the values before saving.`);
     } catch (err) {
-      console.warn("Backend analysis fallback to local estimation:", err.message);
-      triggerAnalysis(null, previewUrl);
+      setMeal(blank);
+      setNotice(
+        err.status === 501
+          ? "Automatic photo recognition isn't switched on for this server yet, so please add the meal details below."
+          : /manual|enter the/i.test(err.message || '')
+            ? err.message
+            : `${err.message || "Couldn't analyze the photo."} You can still add the meal details below.`
+      );
+    } finally {
+      setIsAnalyzing(false);
+      refreshAiStatus();
     }
   };
 
@@ -120,6 +152,7 @@ export default function SnapFoodView() {
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   const stopCamera = () => {
@@ -141,17 +174,11 @@ export default function SnapFoodView() {
     };
   }, []);
 
-  const runSimulatedPhoto = () => {
-    const nextIndex = (FOOD_PRESETS.findIndex((p) => p.id === selectedFood?.id) + 1) % FOOD_PRESETS.length;
-    triggerAnalysis(FOOD_PRESETS[nextIndex]);
-  };
-
   const startCamera = async () => {
     setCameraError(null);
     const hasMedia = navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
     if (!hasMedia) {
-      setCameraError('Camera is not supported in this browser. Showing a demo meal instead.');
-      runSimulatedPhoto();
+      setCameraError('Camera is not available in this browser (it needs HTTPS). Use Upload to pick a photo instead.');
       return;
     }
     try {
@@ -169,9 +196,8 @@ export default function SnapFoodView() {
         }
       }, 0);
     } catch (err) {
-      console.warn("Camera unavailable, falling back to demo meal:", err.message);
-      setCameraError(`Camera unavailable (${err.message}). Showing a demo meal instead.`);
-      runSimulatedPhoto();
+      console.warn("Camera unavailable:", err.message);
+      setCameraError('Could not open the camera - check that you allowed camera access. You can use Upload to pick a photo instead.');
     }
   };
 
@@ -191,13 +217,25 @@ export default function SnapFoodView() {
   };
 
   const handleSaveMeal = () => {
-    if (selectedFood) {
-      addFoodLog(selectedFood);
-      setSavedToDiary(true);
+    if (!meal) return;
+    const name = String(meal.name || '').trim();
+    if (!name) {
+      showToast('Give your meal a name before saving.');
+      return;
     }
+    addFoodLog({
+      ...meal,
+      name,
+      calories: toNumber(meal.calories),
+      protein: toNumber(meal.protein),
+      carbs: toNumber(meal.carbs),
+      fat: toNumber(meal.fat),
+      fiber: toNumber(meal.fiber)
+    });
+    setSavedToDiary(true);
   };
 
-  const currentImg = customImage || selectedFood?.image;
+  const currentImg = customImage || meal?.image;
 
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
@@ -216,13 +254,13 @@ export default function SnapFoodView() {
           marginBottom: '6px'
         }}>
           <Camera size={16} />
-          <span>Multimodal Computer Vision</span>
+          <span>Photo Food Diary</span>
         </div>
         <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '6px' }}>
           Snap Your Food
         </h1>
         <p style={{ fontSize: '1rem', color: 'var(--text-secondary)', margin: 0 }}>
-          Take a photo of your meal to get general nutrition awareness.
+          Photograph your meal, check the details, and keep a simple food diary.
         </p>
       </div>
 
@@ -343,10 +381,10 @@ export default function SnapFoodView() {
                   marginBottom: '16px'
                 }} />
                 <h4 style={{ fontSize: '1.15rem', color: '#fff', marginBottom: '6px' }}>
-                  AI Analyzing...
+                  Checking your photo...
                 </h4>
                 <p style={{ fontSize: '0.85rem', color: '#a7f3d0', maxWidth: '280px' }}>
-                  {analysisStages[analysisStep]}
+                  This only takes a moment.
                 </p>
               </div>
             )}
@@ -406,6 +444,17 @@ export default function SnapFoodView() {
             />
           </div>
 
+          {aiStatus && (
+            <div style={{ marginTop: '12px', fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Sparkles size={14} color={aiStatus.photo_analysis ? 'var(--primary)' : 'var(--text-muted)'} />
+              <span>
+                {aiStatus.photo_analysis
+                  ? `AI estimates are on - ${aiStatus.left_today} of ${aiStatus.daily_limit} photo analyses left today.`
+                  : 'AI estimates are not switched on here - you will enter the values yourself.'}
+              </span>
+            </div>
+          )}
+
           {cameraError && (
             <div style={{
               marginTop: '14px',
@@ -420,23 +469,23 @@ export default function SnapFoodView() {
             </div>
           )}
 
-          {/* Preset Food Dishes for Instant Demo */}
+          {/* Common meals to start from */}
           <div style={{ marginTop: '22px' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Or try a sample meal preset:
+              Or start from a common meal:
             </span>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', marginTop: '10px' }}>
               {FOOD_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
-                  onClick={() => triggerAnalysis(preset)}
+                  onClick={() => loadPreset(preset)}
                   disabled={isAnalyzing}
                   style={{
                     padding: '8px 10px',
                     textAlign: 'left',
-                    background: selectedFood?.id === preset.id ? 'rgba(16, 185, 129, 0.1)' : 'var(--bg-subtle)',
-                    border: selectedFood?.id === preset.id ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
+                    background: meal?.id === preset.id ? 'rgba(16, 185, 129, 0.1)' : 'var(--bg-subtle)',
+                    border: meal?.id === preset.id ? '1px solid var(--primary)' : '1px solid var(--border-subtle)',
                     borderRadius: 'var(--radius-md)',
                     fontSize: '0.78rem',
                     fontWeight: 600,
@@ -461,7 +510,7 @@ export default function SnapFoodView() {
           </div>
         </div>
 
-        {/* Right Column: AI Food Analysis Results */}
+        {/* Right Column: Meal details (editable) */}
         <div style={{
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-subtle)',
@@ -473,132 +522,134 @@ export default function SnapFoodView() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Sparkles size={20} color="var(--primary)" />
               <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-                AI Food Analysis
+                Meal Details
               </h3>
             </div>
-            <span className="badge-tag badge-emerald">Estimated Awareness</span>
+            <span className="badge-tag badge-emerald">Editable</span>
           </div>
 
-          {selectedFood && (
+          {!meal ? (
+            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '36px 12px' }}>
+              <Camera size={40} style={{ opacity: 0.4, marginBottom: '10px' }} />
+              <p style={{ fontSize: '0.92rem', margin: '0 0 6px 0', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                No meal selected yet
+              </p>
+              <p style={{ fontSize: '0.84rem', margin: 0, lineHeight: 1.5 }}>
+                Take or upload a photo, or start from a common meal, then check the details and save it to your food diary.
+              </p>
+            </div>
+          ) : (
             <div>
-              <div style={{ marginBottom: '18px' }}>
-                <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '6px' }}>
-                  {selectedFood.name}
-                </h4>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Detected Ingredients:
+              {notice && (
+                <div style={{
+                  display: 'flex',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  marginBottom: '16px',
+                  background: 'rgba(245, 158, 11, 0.1)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.8rem',
+                  lineHeight: 1.45,
+                  color: 'var(--text-secondary)'
+                }}>
+                  <Info size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+                  <span>{notice}</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                  {selectedFood.detectedItems.map((item) => (
-                    <span
-                      key={item}
-                      style={{
-                        fontSize: '0.78rem',
-                        fontWeight: 500,
-                        background: 'var(--bg-subtle)',
-                        border: '1px solid var(--border-subtle)',
-                        padding: '3px 10px',
-                        borderRadius: '999px',
-                        color: 'var(--text-main)'
-                      }}
-                    >
-                      ✓ {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              )}
 
-              {/* Approximate Nutrition Information Cards */}
+              <label style={{ display: 'block', marginBottom: '16px' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>
+                  Meal name
+                </span>
+                <input
+                  type="text"
+                  value={meal.name}
+                  onChange={(e) => updateMeal({ name: e.target.value })}
+                  placeholder="e.g. Chicken salad"
+                  maxLength={120}
+                  style={{ width: '100%', padding: '11px 14px', fontSize: '0.92rem' }}
+                />
+              </label>
+
+              {meal.detectedItems?.length > 0 && (
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Likely ingredients:</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                    {meal.detectedItems.map((item) => (
+                      <span
+                        key={item}
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 500,
+                          background: 'var(--bg-subtle)',
+                          border: '1px solid var(--border-subtle)',
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          color: 'var(--text-main)'
+                        }}
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div style={{
                 background: 'var(--bg-subtle)',
                 borderRadius: 'var(--radius-lg)',
                 padding: '16px',
                 marginBottom: '20px'
               }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '10px' }}>
+                  {[
+                    { key: 'calories', label: 'Calories (kcal)', icon: <Flame size={14} color="#ef4444" /> },
+                    { key: 'protein', label: 'Protein (g)' },
+                    { key: 'carbs', label: 'Carbs (g)' },
+                    { key: 'fat', label: 'Fat (g)' },
+                    { key: 'fiber', label: 'Fiber (g)' }
+                  ].map((field) => (
+                    <label key={field.key} style={{ display: 'block' }}>
+                      <span style={{
+                        fontSize: '0.72rem',
+                        color: 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontWeight: 600,
+                        marginBottom: '4px'
+                      }}>
+                        {field.icon}{field.label}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        inputMode="decimal"
+                        value={meal[field.key]}
+                        onChange={(e) => updateMeal({ [field.key]: e.target.value })}
+                        placeholder="0"
+                        style={{ width: '100%', padding: '9px 10px', fontSize: '0.92rem' }}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {meal.suggestion && (
                 <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: '14px'
+                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '16px',
+                  marginBottom: '18px'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Flame size={18} color="#ef4444" />
-                    <span style={{ fontSize: '0.9rem', fontWeight: 700 }}>Calories</span>
-                  </div>
-                  <span style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                    {selectedFood.calories} kcal
-                  </span>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+                    {meal.suggestion}
+                  </p>
                 </div>
+              )}
 
-                {/* Macro Split Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-                  <div style={{
-                    background: 'var(--bg-surface)',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-md)',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-subtle)'
-                  }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>
-                      Protein
-                    </span>
-                    <strong style={{ fontSize: '1.05rem', color: 'var(--primary)' }}>
-                      {selectedFood.protein} g
-                    </strong>
-                  </div>
-
-                  <div style={{
-                    background: 'var(--bg-surface)',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-md)',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-subtle)'
-                  }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>
-                      Carbohydrates
-                    </span>
-                    <strong style={{ fontSize: '1.05rem', color: 'var(--secondary)' }}>
-                      {selectedFood.carbs} g
-                    </strong>
-                  </div>
-
-                  <div style={{
-                    background: 'var(--bg-surface)',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-md)',
-                    textAlign: 'center',
-                    border: '1px solid var(--border-subtle)'
-                  }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>
-                      Fat
-                    </span>
-                    <strong style={{ fontSize: '1.05rem', color: '#f59e0b' }}>
-                      {selectedFood.fat} g
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* Wellness Suggestion Box */}
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.08) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                borderRadius: 'var(--radius-md)',
-                padding: '16px',
-                marginBottom: '18px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                  <Sparkles size={16} color="var(--primary)" />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--primary-dark)', margin: 0 }}>
-                    Wellness Suggestion
-                  </h4>
-                </div>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                  "{selectedFood.suggestion}"
-                </p>
-              </div>
-
-              {/* Strict Non-Diagnostic Disclaimer */}
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -616,7 +667,6 @@ export default function SnapFoodView() {
                 </span>
               </div>
 
-              {/* Save Entry to Food Diary Button */}
               <div style={{ display: 'flex', gap: '12px' }}>
                 <button
                   onClick={handleSaveMeal}

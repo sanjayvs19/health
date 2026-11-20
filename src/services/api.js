@@ -3,19 +3,12 @@
  * Connects the React frontend to the FastAPI backend with JWT Bearer authentication.
  */
 
-const DEPLOYED_BACKEND = 'https://healthsnap-6.onrender.com';
-
-// Pick the API base URL:
-// - Use the VITE_API_URL env value if it's a real (non-local) URL
-// - Otherwise, when hosted on Vercel/Render, use the deployed backend
-// - Local dev falls back to localhost:8000
-const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
-const isLocalUrl = !envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1') || envUrl.includes('0.0.0.0');
-const isHostedDeploy =
-  typeof window !== 'undefined' &&
-  (window.location.hostname.endsWith('.vercel.app') || window.location.hostname.endsWith('.onrender.com'));
-
-const BASE_URL = !isLocalUrl ? envUrl : isHostedDeploy ? DEPLOYED_BACKEND : 'http://localhost:8000';
+// Where the API lives:
+// - Default (empty): same origin. In production the backend serves this website, and
+//   in development Vite proxies /api to http://localhost:8000 (see vite.config.js).
+// - Set VITE_API_URL only when the website is hosted separately from the API
+//   (e.g. site on Vercel, API on Render). No trailing slash.
+const BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
 
 const TOKEN_KEY = 'healthsnap_jwt_token';
 
@@ -78,13 +71,23 @@ async function request(endpoint, options = {}) {
 
     return data;
   } catch (err) {
-    if (err.name === 'TypeError' && err.message.includes('fetch')) {
+    if (err.name === 'TypeError') {
+      // fetch() only throws a TypeError when the request never got an answer.
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
       throw new Error(
-        `Unable to connect to HealthSnap server at ${BASE_URL}. Please ensure the backend is running.`
+        offline
+          ? "You appear to be offline. Check your internet connection and try again."
+          : "Can't reach the HealthSnap server right now. If the site has been idle it can take up to a minute to wake up - please try again shortly."
       );
     }
     throw err;
   }
+}
+
+// Ping the API so an idle (sleeping) free-tier server starts waking up while the
+// visitor is still reading the landing page.
+export function warmUpServer() {
+  fetch(`${BASE_URL}/api/health`, { method: 'GET', cache: 'no-store' }).catch(() => {});
 }
 
 export const api = {
@@ -136,6 +139,7 @@ export const api = {
         body: formData
       });
     },
+    analyzeStatus: () => request('/api/food/analyze/status', { method: 'GET' }),
     logMeal: (data) => request('/api/food', { method: 'POST', body: data }),
     getLogs: () => request('/api/food', { method: 'GET' })
   },

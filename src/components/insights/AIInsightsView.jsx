@@ -21,33 +21,37 @@ import {
 import { api } from '../../services/api';
 
 export default function AIInsightsView() {
-  const { patterns, setPatterns, setActiveView, showToast } = useWellness();
+  const { patterns, setPatterns, setActiveView, showToast, activity, sleep, foodLogs, journalEntries } = useWellness();
 
   const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [activePatternId, setActivePatternId] = useState(patterns[0]?.id);
 
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const hasSteps = (activity?.steps || 0) > 0;
+  const hasSleep = (sleep?.hours || 0) > 0;
   const inputSignals = [
-    { id: 'food', name: 'Food Vision', icon: Camera, color: '#10b981', sample: 'High protein + greens' },
-    { id: 'voice', name: 'Voice Cues', icon: Mic, color: '#06b6d4', sample: 'Tired tone, 2 logs' },
-    { id: 'activity', name: 'Movement', icon: Activity, color: '#3b82f6', sample: '6,420 steps today' },
-    { id: 'sleep', name: 'Circadian', icon: Moon, color: '#8b5cf6', sample: '6h 30m avg duration' },
-    { id: 'journal', name: 'Subjective', icon: FileEdit, color: '#f59e0b', sample: 'Afternoon screen strain' }
+    { id: 'food', name: 'Meals', icon: Camera, color: '#10b981', sample: foodLogs?.length ? `${plural(foodLogs.length, 'meal')} logged` : 'Nothing logged yet' },
+    { id: 'voice', name: 'Voice notes', icon: Mic, color: '#06b6d4', sample: journalEntries?.some((e) => e.duration === 'Logged via Voice') ? `${plural(journalEntries.filter((e) => e.duration === 'Logged via Voice').length, 'voice note')}` : 'Nothing logged yet' },
+    { id: 'activity', name: 'Movement', icon: Activity, color: '#3b82f6', sample: hasSteps ? `${activity.steps.toLocaleString()} steps today` : 'No steps logged today' },
+    { id: 'sleep', name: 'Sleep', icon: Moon, color: '#8b5cf6', sample: hasSleep ? `${sleep.lastNightDuration} last night` : 'No sleep logged' },
+    { id: 'journal', name: 'Check-ins', icon: FileEdit, color: '#f59e0b', sample: journalEntries?.length ? `${plural(journalEntries.length, 'entry')}` : 'Nothing logged yet' }
   ];
 
   const handleSynthesize = async () => {
     setIsSynthesizing(true);
     try {
       const res = await api.ai.analyze();
-      if (res && res.patterns && res.patterns.length) {
-        if (setPatterns) setPatterns(res.patterns);
-        setActivePatternId(res.patterns[0].id);
-      }
-      showToast(`🧠 Multimodal pattern engine synthesized ${res?.patterns?.length || 4} live patterns!`);
+      const found = res?.patterns || [];
+      if (setPatterns) setPatterns(found);
+      setActivePatternId(found[0]?.id);
+      showToast(
+        found.length
+          ? `Found ${plural(found.length, 'pattern')} in your logs.`
+          : 'Not enough logged data for patterns yet - keep logging sleep, steps and meals.'
+      );
     } catch (err) {
-      console.warn("Backend AI analyze fallback:", err.message);
-      setTimeout(() => {
-        showToast("🧠 Live multimodal signals re-synthesized into patterns!");
-      }, 800);
+      console.warn("AI analyze failed:", err.message);
+      showToast(err.message || 'Could not refresh your patterns right now.');
     } finally {
       setIsSynthesizing(false);
     }

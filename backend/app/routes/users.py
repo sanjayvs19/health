@@ -1,8 +1,9 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
+from app.models.password_reset import PasswordResetToken
 from app.schemas.auth import UserResponse
 from app.schemas.user import UserProfileUpdate
 from app.utils.dependencies import get_current_user
@@ -34,3 +35,14 @@ def update_user_profile(
     db.commit()
     db.refresh(current_user)
     return format_user_response(current_user)
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Permanently delete the account and every record that belongs to it."""
+    db.query(PasswordResetToken).filter(PasswordResetToken.email == current_user.email).delete()
+    db.delete(current_user)  # cascades to wellness, food, activity, sleep and self-report rows
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

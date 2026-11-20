@@ -1,13 +1,18 @@
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-pydantic>=2.6.4
-pydantic-settings>=2.2.1
-python-jose[cryptography]>=3.3.0
-passlib[bcrypt]>=1.7.4
-bcrypt==4.0.1
-python-multipart>=0.0.9
-pymongo>=4.6.2
-reportlab>=4.1.0
-SQLAlchemy>=2.0.0
-email-validator>=2.1.0
-
+# Pinned to the versions the app was developed and tested with, so a deploy can't
+# break because a dependency released a new major version overnight.
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+pydantic==2.13.5
+python-jose[cryptography]==3.5.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1            # passlib 1.7.x is not compatible with bcrypt >= 4.1
+python-multipart==0.0.32
+SQLAlchemy==2.0.52
+email-validator==2.3.0
+python-dotenv==1.2.3
+reportlab==5.0.1
+# Photo analysis of meals (only used when ANTHROPIC_API_KEY is set)
+anthropic==1.11.0
+# Only used when DATABASE_URL points at PostgreSQL (recommended for free hosting tiers)
+psycopg2-binary==2.9.13
+# Optional MongoDB mirror (only if you set MONGODB_URI): pip install pymongo

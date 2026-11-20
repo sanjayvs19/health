@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 export default function TrendsView() {
+  const { authMode, setActiveView } = useWellness();
   const [filterPeriod, setFilterPeriod] = useState('7d');
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
@@ -37,6 +38,38 @@ export default function TrendsView() {
   }, '');
 
   const areaD = `${pathD} L ${points[points.length - 1].x},${chartHeight} L ${points[0].x},${chartHeight} Z`;
+
+  // The long-range charts below are made-up sample data. Never show them as a real
+  // person's history - point signed-in users at the real 7-day view instead.
+  if (authMode === 'backend') {
+    return (
+      <div style={{ maxWidth: '720px', margin: '0 auto' }}>
+        <DisclaimerBanner compact={true} />
+        <div style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-xl)',
+          padding: '40px 28px',
+          textAlign: 'center',
+          boxShadow: 'var(--shadow-md)'
+        }}>
+          <LineChartIcon size={40} color="var(--primary)" style={{ marginBottom: '12px' }} />
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '8px' }}>Long-term trends are coming</h1>
+          <p style={{ fontSize: '0.98rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 auto 24px', maxWidth: '520px' }}>
+            Month-by-month charts need more history than HealthSnap keeps today. Your last seven days of steps and sleep are on the Progress page, and Reports lets you download daily, weekly and monthly summaries.
+          </p>
+          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button className="btn-primary" onClick={() => setActiveView('progress')} style={{ padding: '12px 22px' }}>
+              Open Progress
+            </button>
+            <button className="btn-secondary" onClick={() => setActiveView('reports')} style={{ padding: '12px 22px' }}>
+              Open Reports
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
@@ -63,7 +96,7 @@ export default function TrendsView() {
             marginBottom: '6px'
           }}>
             <LineChartIcon size={16} />
-            <span>Multi-Horizon Trend Analytics</span>
+            <span>Sample Trend Analytics (demo data)</span>
           </div>
           <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '6px' }}>
             Your Wellness Journey

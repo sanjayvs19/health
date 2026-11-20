@@ -143,14 +143,14 @@ export function WellnessProvider({ children }) {
             settings: data.user.settings && Object.keys(data.user.settings).length ? data.user.settings : prev.settings
           }));
         }
-        if (data.wellnessScore) setWellnessScore(data.wellnessScore);
-        if (data.activity) setActivity(data.activity);
-        if (data.sleep) setSleep(data.sleep);
-        if (data.foodLogs && data.foodLogs.length) setFoodLogs(data.foodLogs);
-        if (data.journalEntries && data.journalEntries.length) setJournalEntries(data.journalEntries);
-        if (data.patterns && data.patterns.length) setPatterns(data.patterns);
-        if (data.guidance && data.guidance.length) setGuidance(data.guidance);
-        if (data.notifications && data.notifications.length) setNotifications(data.notifications);
+        setWellnessScore(data.wellnessScore || EMPTY_WELLNESS_SCORE);
+        setActivity(data.activity || EMPTY_ACTIVITY);
+        setSleep(data.sleep || EMPTY_SLEEP);
+        setFoodLogs(Array.isArray(data.foodLogs) ? data.foodLogs : EMPTY_FOOD_LOGS);
+        setJournalEntries(Array.isArray(data.journalEntries) ? data.journalEntries : EMPTY_JOURNAL_ENTRIES);
+        setPatterns(Array.isArray(data.patterns) ? data.patterns : EMPTY_PATTERNS);
+        setGuidance(Array.isArray(data.guidance) ? data.guidance : EMPTY_GUIDANCE);
+        setNotifications(Array.isArray(data.notifications) ? data.notifications : EMPTY_NOTIFICATIONS);
       }
     } catch (err) {
       console.warn("Could not load dashboard from backend:", err.message);
@@ -233,6 +233,8 @@ export function WellnessProvider({ children }) {
     const lastReset = localStorage.getItem(scopedKey('lastResetDate', user.email)) || '';
     if (lastReset === today) return;
     localStorage.setItem(scopedKey('lastResetDate', user.email), today);
+    // First ever visit on this browser: there is nothing from "yesterday" to reset.
+    if (!lastReset) return;
     setActivity(EMPTY_ACTIVITY);
     setSleep(EMPTY_SLEEP);
     setFoodLogs(EMPTY_FOOD_LOGS);
@@ -402,6 +404,7 @@ export function WellnessProvider({ children }) {
   const addFoodLog = async (meal) => {
     const newLog = {
       id: `food-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
       timestamp: 'Just now',
       title: meal.name || meal.title,
       calories: meal.calories,
@@ -426,7 +429,7 @@ export function WellnessProvider({ children }) {
         await api.food.logMeal({
           title: meal.name || meal.title,
           category: meal.category || 'Balanced Meal',
-          image_url: meal.image || null,
+          image_url: /^https?:\/\//.test(meal.image || '') && meal.image.length <= 500 ? meal.image : null,
           calories: meal.calories,
           protein: meal.protein,
           carbs: meal.carbs,
@@ -446,6 +449,7 @@ export function WellnessProvider({ children }) {
   const addJournalEntry = async (entry) => {
     const newEntry = {
       id: `journal-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
       timestamp: 'Just now',
       ...entry
     };
@@ -774,7 +778,10 @@ export function WellnessProvider({ children }) {
       try {
         await api.users.deleteAccount();
       } catch (err) {
-        console.warn("Backend delete account API not active; safely wiping local credentials.", err);
+        // Keep the session and local data: the account still exists on the server.
+        console.warn("Account deletion failed:", err);
+        showToast(`Could not delete your account: ${err.message || 'please try again.'}`);
+        return false;
       }
     }
     tokenStorage.clear();
@@ -794,6 +801,7 @@ export function WellnessProvider({ children }) {
     setUser(INITIAL_USER);
     setActiveView('landing');
     showToast("Account and stored data have been permanently removed.");
+    return true;
   };
 
   // Export data as JSON file download

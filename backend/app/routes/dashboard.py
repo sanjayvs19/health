@@ -12,6 +12,7 @@ from app.schemas.dashboard import DashboardResponse
 from app.routes.auth import format_user_response
 from app.routes.food import format_food_response
 from app.services.ai_service import ai_service
+from app.services.weekly import weekly_activity, weekly_sleep, sleep_awareness_message
 from app.utils.dependencies import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard Aggregation"])
@@ -64,23 +65,9 @@ def get_dashboard_data(
             "distanceKm": activity_rec.distance_km,
             "caloriesBurned": activity_rec.calories_burned,
             "percentAchieved": activity_rec.percent_achieved,
-            "weeklyData": [
-                {"day": "Mon", "steps": 7800, "activeMin": 55},
-                {"day": "Tue", "steps": 6200, "activeMin": 42},
-                {"day": "Wed", "steps": 8400, "activeMin": 62},
-                {"day": "Thu", "steps": 5900, "activeMin": 38},
-                {"day": "Fri", "steps": 7100, "activeMin": 50},
-                {"day": "Sat", "steps": 9200, "activeMin": 74},
-                {"day": "Sun", "steps": activity_rec.steps, "activeMin": activity_rec.active_minutes}
-            ],
-            "hourlyDistribution": [
-                {"hour": "8am", "steps": 650},
-                {"hour": "10am", "steps": 1100},
-                {"hour": "12pm", "steps": 1450},
-                {"hour": "2pm", "steps": 920},
-                {"hour": "4pm", "steps": 1300},
-                {"hour": "6pm", "steps": 1000}
-            ]
+            "weeklyData": weekly_activity(db, current_user.id, today),
+            # Steps are stored per day, not per hour, so there is nothing real to chart here.
+            "hourlyDistribution": []
         }
 
     # 3. Sleep status (null when the user has no record today — no fake seeds)
@@ -100,16 +87,8 @@ def get_dashboard_data(
             "deepSleep": sleep_rec.deep_sleep,
             "remSleep": sleep_rec.rem_sleep,
             "lightSleep": sleep_rec.light_sleep,
-            "weeklyData": [
-                {"day": "Mon", "duration": "7h 10m", "hours": 7.17, "quality": "Good"},
-                {"day": "Tue", "duration": "6h 40m", "hours": 6.67, "quality": "Fair"},
-                {"day": "Wed", "duration": "7h 30m", "hours": 7.50, "quality": "Optimal"},
-                {"day": "Thu", "duration": "6h 20m", "hours": 6.33, "quality": "Fair"},
-                {"day": "Fri", "duration": "6h 50m", "hours": 6.83, "quality": "Good"},
-                {"day": "Sat", "duration": "8h 00m", "hours": 8.00, "quality": "Optimal"},
-                {"day": "Sun", "duration": sleep_rec.duration_str, "hours": sleep_rec.hours, "quality": sleep_rec.quality}
-            ],
-            "awarenessMessage": "Your sleep duration has been slightly below your target on several days. Consider establishing a 30-minute wind-down routine."
+            "weeklyData": weekly_sleep(db, current_user.id, today),
+            "awarenessMessage": sleep_awareness_message(sleep_rec.hours)
         }
 
     # 4. Food logs
@@ -121,6 +100,7 @@ def get_dashboard_data(
     for f in food_records:
         food_list.append({
             "id": f"food-{f.id}",
+            "date": f.created_at.strftime("%Y-%m-%d"),
             "timestamp": f.created_at.strftime("%b %d, %I:%M %p"),
             "title": f.title,
             "calories": f.calories,
@@ -143,6 +123,7 @@ def get_dashboard_data(
     for j in journal_records:
         journal_list.append({
             "id": f"journal-{j.id}",
+            "date": j.created_at.strftime("%Y-%m-%d"),
             "timestamp": j.created_at.strftime("%b %d, %I:%M %p"),
             "feeling": j.feeling,
             "feelingEmoji": j.feeling_emoji,

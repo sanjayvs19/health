@@ -92,19 +92,38 @@ export default function ReportsView() {
     const DISCLAIMER = "HealthSnap is for health awareness and habit improvement only. Not medical diagnostic data.";
 
     if (reportType === 'daily') {
-      // Filter foods and check-ins for selected date
-      const dayMeals = (foodLogs || []).filter(f => f.date === selectedDate || ((f.time || f.timestamp) && selectedDate === todayStr));
-      const dayCheckins = (journalEntries || []).filter(j => j.date === selectedDate || selectedDate === todayStr);
       const isToday = selectedDate === todayStr;
 
-      const hasData = isToday || dayMeals.length > 0 || dayCheckins.length > 0;
+      // Match food logs: if the entry has an ISO date field use it; otherwise
+      // fall back to showing entries without a date only when viewing today.
+      const dayMeals = (foodLogs || []).filter(f => {
+        if (f.date) return f.date === selectedDate;
+        return isToday; // entries with no date field are "today" entries
+      });
 
-      const totalCal = dayMeals.reduce((acc, m) => acc + (m.calories || 0), 0);
-      const totalProt = dayMeals.reduce((acc, m) => acc + (m.protein || 0), 0);
-      const totalCarbs = dayMeals.reduce((acc, m) => acc + (m.carbs || 0), 0);
-      const totalFat = dayMeals.reduce((acc, m) => acc + (m.fat || 0), 0);
+      // Same logic for journal entries
+      const dayCheckins = (journalEntries || []).filter(j => {
+        if (j.date) return j.date === selectedDate;
+        return isToday;
+      });
 
-      const d = new Date(selectedDate);
+      // For past dates in demo/offline mode, check if there's any weekly data
+      // that corresponds to the selected date (best-effort match by day-of-week)
+      const selectedDayOfWeek = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(selectedDate).getDay()];
+      const weeklyActivityEntry = (activity?.weeklyData || []).find(w => w.day === selectedDayOfWeek);
+      const weeklySleepEntry    = (sleep?.weeklyData    || []).find(s => s.day === selectedDayOfWeek);
+
+      // Determine if we have any data for this date
+      const hasData = isToday
+        ? true
+        : (dayMeals.length > 0 || dayCheckins.length > 0 || !!weeklyActivityEntry || !!weeklySleepEntry);
+
+      const totalCal   = dayMeals.reduce((acc, m) => acc + (m.calories || 0), 0);
+      const totalProt  = dayMeals.reduce((acc, m) => acc + (m.protein  || 0), 0);
+      const totalCarbs = dayMeals.reduce((acc, m) => acc + (m.carbs    || 0), 0);
+      const totalFat   = dayMeals.reduce((acc, m) => acc + (m.fat      || 0), 0);
+
+      const d = new Date(selectedDate + 'T00:00:00'); // force local time parse
       const dateFormatted = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
       setReportData({
@@ -116,26 +135,27 @@ export default function ReportsView() {
         has_data: hasData,
         message: hasData ? "Report generated successfully." : "No data recorded for this period.",
         wellness_summary: {
-          recorded: isToday,
+          recorded: isToday && !!wellnessScore?.score,
           score: isToday ? wellnessScore?.score : null,
           max_score: 100,
-          status: isToday ? wellnessScore?.status : "No data",
+          status: isToday ? (wellnessScore?.status || "No data") : "Historical data unavailable in demo mode",
           trend: isToday ? wellnessScore?.trend : null
         },
         activity: {
-          recorded: isToday,
-          steps: isToday ? activity?.steps : null,
-          step_goal: isToday ? activity?.goal : null,
-          active_minutes: isToday ? activity?.activeMinutes : null,
+          recorded: isToday ? !!activity?.steps : !!weeklyActivityEntry,
+          steps: isToday ? activity?.steps : (weeklyActivityEntry?.steps ?? null),
+          step_goal: isToday ? activity?.goal : 8000,
+          active_minutes: isToday ? activity?.activeMinutes : (weeklyActivityEntry?.activeMin ?? null),
           distance_km: isToday ? activity?.distanceKm : null,
           calories_burned: isToday ? activity?.caloriesBurned : null,
-          percent_achieved: isToday ? activity?.percentAchieved : null
+          percent_achieved: isToday ? activity?.percentAchieved
+            : (weeklyActivityEntry ? Math.round((weeklyActivityEntry.steps / 8000) * 100) : null)
         },
         sleep: {
-          recorded: isToday,
-          duration: isToday ? sleep?.lastNightDuration : "Not recorded",
-          hours: isToday ? sleep?.hours : null,
-          quality: isToday ? sleep?.quality : "Not recorded",
+          recorded: isToday ? !!sleep?.hours : !!weeklySleepEntry,
+          duration: isToday ? sleep?.lastNightDuration : (weeklySleepEntry?.duration ?? "Not recorded"),
+          hours: isToday ? sleep?.hours : (weeklySleepEntry?.hours ?? null),
+          quality: isToday ? sleep?.quality : (weeklySleepEntry?.quality ?? "Not recorded"),
           efficiency: isToday ? `${sleep?.efficiency}%` : "Not recorded",
           deep_sleep: isToday ? sleep?.deepSleep : "Not recorded",
           rem_sleep: isToday ? sleep?.remSleep : "Not recorded",
@@ -158,7 +178,7 @@ export default function ReportsView() {
           entries: dayCheckins
         },
         patterns: isToday ? (patterns || []).slice(0, 3) : [],
-        guidance: isToday ? (guidance || []).slice(0, 3) : [],
+        guidance: (patterns || guidance) ? (isToday ? (guidance || []).slice(0, 3) : []) : [],
         disclaimer: DISCLAIMER,
         generated_at: new Date().toUTCString()
       });

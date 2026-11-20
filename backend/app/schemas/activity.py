@@ -33,5 +33,5 @@ class WeeklyActivityItem(BaseModel):
     activeMin: int
 
 class ActivitySummaryResponse(BaseModel):
-    current: ActivityResponse
+    current: Optional[ActivityResponse] = None
     weeklyData: List[WeeklyActivityItem]

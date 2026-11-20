@@ -44,61 +44,6 @@ def get_wellness_records(
     """Retrieve all wellness records for the authenticated user"""
     return db.query(WellnessRecord).filter(WellnessRecord.user_id == current_user.id).order_by(WellnessRecord.created_at.desc()).all()
 
-@router.get("/{record_id}", response_model=WellnessResponse)
-def get_wellness_record_by_id(
-    record_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Get a specific wellness record (user-isolated)"""
-    record = db.query(WellnessRecord).filter(
-        WellnessRecord.id == record_id,
-        WellnessRecord.user_id == current_user.id
-    ).first()
-    if not record:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
-    return record
-
-@router.put("/{record_id}", response_model=WellnessResponse)
-def update_wellness_record(
-    record_id: int,
-    record_in: WellnessUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Update a specific wellness record"""
-    record = db.query(WellnessRecord).filter(
-        WellnessRecord.id == record_id,
-        WellnessRecord.user_id == current_user.id
-    ).first()
-    if not record:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
-
-    for field, val in record_in.dict(exclude_unset=True).items():
-        setattr(record, field, val)
-
-    db.commit()
-    db.refresh(record)
-    return record
-
-@router.delete("/{record_id}", status_code=status.HTTP_200_OK)
-def delete_wellness_record(
-    record_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Delete a specific wellness record"""
-    record = db.query(WellnessRecord).filter(
-        WellnessRecord.id == record_id,
-        WellnessRecord.user_id == current_user.id
-    ).first()
-    if not record:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
-
-    db.delete(record)
-    db.commit()
-    return {"message": f"Wellness record {record_id} deleted successfully."}
-
 @router.post("/self-report", response_model=SelfReportResponse, status_code=status.HTTP_201_CREATED)
 def submit_self_report(
     report_in: SelfReportCreate,
@@ -135,3 +80,58 @@ def get_self_reports(
 ):
     """Retrieve self-reported wellness logs for authenticated user"""
     return db.query(SelfReport).filter(SelfReport.user_id == current_user.id).order_by(SelfReport.created_at.desc()).all()
+
+@router.get("/{record_id}", response_model=WellnessResponse)
+def get_wellness_record_by_id(
+    record_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get a specific wellness record (user-isolated)"""
+    record = db.query(WellnessRecord).filter(
+        WellnessRecord.id == record_id,
+        WellnessRecord.user_id == current_user.id
+    ).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
+    return record
+
+@router.put("/{record_id}", response_model=WellnessResponse)
+def update_wellness_record(
+    record_id: int,
+    record_in: WellnessUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update a specific wellness record"""
+    record = db.query(WellnessRecord).filter(
+        WellnessRecord.id == record_id,
+        WellnessRecord.user_id == current_user.id
+    ).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
+
+    for field, val in record_in.model_dump(exclude_unset=True).items():
+        setattr(record, field, val)
+
+    db.commit()
+    db.refresh(record)
+    return record
+
+@router.delete("/{record_id}", status_code=status.HTTP_200_OK)
+def delete_wellness_record(
+    record_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a specific wellness record"""
+    record = db.query(WellnessRecord).filter(
+        WellnessRecord.id == record_id,
+        WellnessRecord.user_id == current_user.id
+    ).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness record not found.")
+
+    db.delete(record)
+    db.commit()
+    return {"message": f"Wellness record {record_id} deleted successfully."}

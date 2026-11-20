@@ -159,16 +159,16 @@ def fetch_user_data_for_range(
     sleep_list = [{
         "record_date": str(s.record_date),
         "hours": s.hours,
-        "duration_formatted": s.duration_formatted,
+        "duration_formatted": s.duration_str,
         "quality": s.quality,
         "efficiency": s.efficiency,
-        "deep_sleep_min": s.deep_sleep_min,
-        "rem_sleep_min": s.rem_sleep_min,
-        "light_sleep_min": s.light_sleep_min
+        "deep_sleep_min": s.deep_sleep,
+        "rem_sleep_min": s.rem_sleep,
+        "light_sleep_min": s.light_sleep
     } for s in sleeps]
 
     food_list = [{
-        "name": f.title or f.name,
+        "name": f.title,
         "category": f.category,
         "calories": f.calories,
         "protein": f.protein,

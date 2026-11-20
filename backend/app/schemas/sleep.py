@@ -8,9 +8,9 @@ class SleepCreate(BaseModel):
     duration_str: Optional[str] = None
     quality: str = "Good"
     efficiency: int = 85
-    deep_sleep: Optional[str] = "1h 30m"
-    rem_sleep: Optional[str] = "1h 20m"
-    light_sleep: Optional[str] = "4h 10m"
+    deep_sleep: Optional[str] = None
+    rem_sleep: Optional[str] = None
+    light_sleep: Optional[str] = None
 
 class SleepResponse(BaseModel):
     id: int
@@ -35,6 +35,6 @@ class WeeklySleepItem(BaseModel):
     quality: str
 
 class SleepSummaryResponse(BaseModel):
-    current: SleepResponse
+    current: Optional[SleepResponse] = None
     weeklyData: List[WeeklySleepItem]
     awarenessMessage: str

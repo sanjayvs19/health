@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useWellness } from '../../context/WellnessContext';
 import { api, tokenStorage } from '../../services/api';
 import { X, Sparkles, Shield, User, Mail, Lock, KeyRound, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
-export default function AuthModal({ isOpen, onClose }) {
+export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const { setUser, setIsAuth, setActiveView, showToast, setAuthMode, switchUserScope, refreshDashboardFromBackend } = useWellness();
   const [mode, setMode] = useState('login'); // 'login', 'signup', 'demo'
   const [name, setName] = useState('');
@@ -17,8 +17,18 @@ export default function AuthModal({ isOpen, onClose }) {
   const [resetStep, setResetStep] = useState('email'); // 'email' | 'key'
   const [resetEmail, setResetEmail] = useState('');
   const [resetToken, setResetToken] = useState('');
+  const [resetInfo, setResetInfo] = useState({ message: '', emailDelivery: false });
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Each time the dialog opens, start on the tab the visitor asked for (Sign In / Create Account / Demo).
+  useEffect(() => {
+    if (isOpen) {
+      setMode(initialMode);
+      setShowReset(false);
+      setErrorMessage(null);
+    }
+  }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
@@ -71,12 +81,7 @@ export default function AuthModal({ isOpen, onClose }) {
 
       showToast(`Welcome ${res.user.full_name}! Connected to HealthSnap.`);
     } catch (err) {
-      let msg = err.message || '';
-      if (msg.includes('fetch') || msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Axios') || msg.includes('connect')) {
-        setErrorMessage("Unable to connect. Please try again.");
-      } else {
-        setErrorMessage(msg || "Unable to connect. Please try again.");
-      }
+      setErrorMessage(err.message || "Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -87,7 +92,7 @@ export default function AuthModal({ isOpen, onClose }) {
     setIsAuth(true);
     setActiveView('dashboard');
     onClose();
-    showToast("Entered Demo Mode. Sample wellness data is active.");
+    showToast("Demo mode: you are looking at sample data, not your own.");
   };
 
   const handleForgotReset = async (e) => {
@@ -96,10 +101,10 @@ export default function AuthModal({ isOpen, onClose }) {
     setIsLoading(true);
 
     try {
-      const res = await api.auth.forgotPassword({ email: resetEmail.trim() });
+      const res = await api.auth.forgotPassword(resetEmail.trim());
       setResetToken(res.reset_token || '');
+      setResetInfo({ message: res.message || '', emailDelivery: !!res.email_delivery });
       setResetStep('key');
-      showToast(res.message || 'Reset key generated.');
     } catch (err) {
       setErrorMessage(err.message || "Unable to process your request. Please try again.");
     } finally {
@@ -135,6 +140,7 @@ export default function AuthModal({ isOpen, onClose }) {
       setShowReset(false);
       setResetStep('email');
       setResetToken('');
+      setResetInfo({ message: '', emailDelivery: false });
       setResetEmail('');
       setNewPassword('');
       setConfirmPassword('');
@@ -293,7 +299,7 @@ export default function AuthModal({ isOpen, onClose }) {
               Try Demo Mode
             </h4>
             <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-              Explore HealthSnap without creating an account. Explore mock food photo recognition, voice analysis, and reports instantly.
+              Look around HealthSnap with made-up sample data. Nothing you do in demo mode is saved to an account - create an account to track your own wellness.
             </p>
             <button
               onClick={handleDemoUser}
@@ -334,7 +340,7 @@ export default function AuthModal({ isOpen, onClose }) {
                         Forgot your password?
                       </h4>
                       <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                        Enter the email you signed up with. We'll generate a one-time reset key so you can choose a new password.
+                        Enter the email you signed up with. If it belongs to an account, we'll email you a one-time reset key.
                       </p>
                     </div>
 
@@ -365,7 +371,7 @@ export default function AuthModal({ isOpen, onClose }) {
                       {isLoading ? (
                         <>
                           <Loader2 size={18} className="animate-spin" />
-                          <span>Generating key...</span>
+                          <span>Sending...</span>
                         </>
                       ) : (
                         <span>Send Reset Key</span>
@@ -406,44 +412,21 @@ export default function AuthModal({ isOpen, onClose }) {
                       }}>
                         <KeyRound size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: '1px' }} />
                         <span>
-                          <strong>Your reset key</strong> (valid for 30 minutes). It would normally be emailed to you.<br />
+                          <strong>Development mode:</strong> {resetInfo.message}<br />
                           <code style={{ userSelect: 'all', fontSize: '0.82rem', wordBreak: 'break-all', color: 'var(--primary-dark)' }}>{resetToken}</code>
                         </span>
                       </div>
                     ) : (
                       <div style={{
-                        background: 'rgba(245, 158, 11, 0.1)',
-                        border: '1px solid rgba(245, 158, 11, 0.3)',
+                        background: resetInfo.emailDelivery ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)',
+                        border: `1px solid ${resetInfo.emailDelivery ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.3)'}`,
                         borderRadius: 'var(--radius-md)',
                         padding: '12px 14px',
-                        fontSize: '0.84rem',
+                        fontSize: '0.82rem',
                         color: 'var(--text-secondary)',
                         lineHeight: 1.5
                       }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
-                          We couldn't find an account for {resetEmail}
-                        </div>
-                        <p style={{ margin: '0 0 10px 0', fontSize: '0.82rem' }}>
-                          This email may be typed incorrectly, or it isn't registered with HealthSnap yet. You can create an account or try another email.
-                        </p>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            onClick={() => { setMode('signup'); closeResetFlow(); }}
-                            className="btn-primary"
-                            style={{ padding: '9px 12px', fontSize: '0.8rem' }}
-                          >
-                            Create Account
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setResetStep('email')}
-                            className="btn-secondary"
-                            style={{ padding: '9px 12px', fontSize: '0.8rem' }}
-                          >
-                            Try Again
-                          </button>
-                        </div>
+                        {resetInfo.message}
                       </div>
                     )}
 
@@ -504,7 +487,7 @@ export default function AuthModal({ isOpen, onClose }) {
                     <button
                       type="submit"
                       className="btn-primary"
-                      disabled={isLoading}
+                      disabled={isLoading || (!resetToken && !resetInfo.emailDelivery)}
                       style={{ width: '100%', padding: '12px', marginTop: '6px' }}
                     >
                       {isLoading ? (
@@ -638,7 +621,7 @@ export default function AuthModal({ isOpen, onClose }) {
           color: 'var(--text-muted)'
         }}>
           <Shield size={14} color="var(--primary)" />
-          <span>Your personal wellness data is encrypted and private</span>
+          <span>Passwords are stored hashed. Your logs are private to your account.</span>
         </div>
       </div>
     </div>

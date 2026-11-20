@@ -36,19 +36,28 @@ def format_food_response(food: FoodRecord) -> FoodLogResponse:
         created_at=food.created_at
     )
 
+@router.get("/analyze/status")
+def photo_analysis_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Is automatic photo analysis switched on, and how many analyses are left today?"""
+    return food_service.status_for(db, current_user.id)
+
 @router.post("/analyze", response_model=FoodAnalysisResponse)
 async def analyze_food_plate(
     file: UploadFile = File(...),
     custom_name: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """
-    Upload and analyze food photo:
-    - Validates file type and size (< 10MB)
-    - Processes image through clean FoodAnalysisService abstraction
-    - Returns structured nutrition data and non-diagnostic disclaimer
+    Estimate a meal's nutrition from a photo (needs ANTHROPIC_API_KEY):
+    - Validates file type and size
+    - Capped per user and per day to control cost
+    - 501 when photo analysis is not enabled; the website then offers manual entry
     """
-    return await food_service.analyze_food_image(file, custom_name)
+    return await food_service.analyze_food_image(file, custom_name, db, current_user.id)
 
 @router.post("", response_model=FoodLogResponse, status_code=status.HTTP_201_CREATED)
 def log_meal(

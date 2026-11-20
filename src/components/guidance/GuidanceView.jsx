@@ -120,7 +120,7 @@ export default function GuidanceView() {
           borderRadius: '999px',
           border: '1px solid var(--border-subtle)'
         }}>
-          Current Streak: 5 Days Active 🔥
+          {guidance.length ? `${completedCount} of ${guidance.length} habits done today` : 'No habits suggested yet'}
         </div>
       </div>
 
@@ -200,7 +200,7 @@ export default function GuidanceView() {
                 borderTop: '1px solid var(--divider)'
               }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  Streak: {item.streak}
+                  {item.streak ? `Streak: ${item.streak}` : ''}
                 </span>
 
                 <button

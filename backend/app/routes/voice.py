@@ -24,19 +24,17 @@ async def transcribe_voice(
     - Returns structured understanding + guidance
     - Optionally saves directly to SelfReport journal
     """
-    final_transcript = transcript
+    final_transcript = (transcript or "").strip()
 
     if file:
         await voice_service.validate_audio(file)
-        # If client passed an audio file without text, provide a sensible extraction placeholder
         if not final_transcript:
-            filename = (file.filename or "").lower()
-            if "tired" in filename:
-                final_transcript = "I didn't sleep well last night and I'm feeling tired today."
-            elif "workout" in filename or "run" in filename:
-                final_transcript = "Went for a 35-minute jog this morning. Feeling energized overall."
-            else:
-                final_transcript = "Routine wellness check-in via voice audio recording."
+            # Speech-to-text is not wired up on the server (the browser transcribes
+            # with the Web Speech API and sends the text). Do not make one up.
+            raise HTTPException(
+                status_code=status.HTTP_501_NOT_IMPLEMENTED,
+                detail="Audio transcription is not enabled on this server. Send the transcript text instead."
+            )
 
     if not final_transcript:
         raise HTTPException(

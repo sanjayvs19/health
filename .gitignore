@@ -4,6 +4,7 @@
 .env
 .env.local
 .env.*.local
+backend/.env
 
 # ========================
 # Frontend - Node / Vite
@@ -41,6 +42,8 @@ wheels/
 
 # Database files
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 

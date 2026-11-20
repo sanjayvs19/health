@@ -20,7 +20,7 @@ class AIGuidance(BaseModel):
     description: str
     actionLabel: str
     completed: bool = False
-    streak: str = "3 days"
+    streak: str = ""
 
 class AIAnalysisResponse(BaseModel):
     patterns: List[AIPattern]

@@ -83,9 +83,9 @@ function AppContent() {
         <main
           style={{
             flex: 1,
-            padding: '28px 24px 80px',
+            padding: '28px 28px 88px',
             overflowY: 'auto',
-            minHeight: 'calc(100vh - 70px)'
+            minHeight: 'calc(100vh - 66px)',
           }}
           className="main-view-container"
         >

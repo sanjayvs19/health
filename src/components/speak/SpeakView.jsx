@@ -20,131 +20,116 @@ import {
 export default function SpeakView() {
   const { addVoiceLog, setActiveView, showToast } = useWellness();
 
-  const [selectedPreset, setSelectedPreset] = useState(SPEAK_PRESETS[0]);
   const [isListening, setIsListening] = useState(false);
-  const [statusText, setStatusText] = useState('Tap microphone to speak');
-  const [transcription, setTranscription] = useState(SPEAK_PRESETS[0].transcription);
-  const [understanding, setUnderstanding] = useState(SPEAK_PRESETS[0].understanding);
-  const [guidance, setGuidance] = useState(SPEAK_PRESETS[0].guidance);
-  const [hasProcessed, setHasProcessed] = useState(true);
+  const [speechSupported, setSpeechSupported] = useState(true);
+  const [statusText, setStatusText] = useState('Tap the microphone to speak');
+  const [typedText, setTypedText] = useState('');
+  const [transcription, setTranscription] = useState('');
+  const [understanding, setUnderstanding] = useState({});
+  const [guidance, setGuidance] = useState('');
+  const [hasProcessed, setHasProcessed] = useState(false);
   const [savedToJournal, setSavedToJournal] = useState(false);
 
   // Web Speech API reference if available
   const recognitionRef = useRef(null);
 
+  // Simple keyword reader: turns what was said / typed into a few wellness tags.
+  // It runs instantly in the browser - nothing is sent anywhere until the user saves.
+  const processVoiceInput = (text) => {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+
+    setIsListening(false);
+    setTranscription(clean);
+    setSavedToJournal(false);
+
+    const lower = clean.toLowerCase();
+    const isPoorSleep = ['sleep', 'tired', 'insomnia', 'exhausted', 'restless'].some((w) => lower.includes(w));
+    const isWorkout = ['run', 'jog', 'workout', 'gym', 'walk', 'exercise', 'stretch'].some((w) => lower.includes(w));
+    const isHeadache = ['headache', 'pain', 'stress', 'anxious', 'tense'].some((w) => lower.includes(w));
+
+    setUnderstanding({
+      sleep: isPoorSleep ? 'Poor / Disrupted' : 'Normal',
+      energy: isPoorSleep ? 'Low' : isWorkout ? 'High' : 'Moderate',
+      mood: isHeadache ? 'Stressed' : isPoorSleep ? 'Tired' : 'Good'
+    });
+
+    let suggest = 'Keep an eye on regular sleep, staying hydrated, and taking brief mindful breaks.';
+    if (isWorkout) {
+      suggest = 'Nice work staying active! Remember to replenish fluids and gently stretch any tight muscle groups.';
+    } else if (isHeadache) {
+      suggest = 'Screen fatigue and dehydration often go along with mild headaches. A glass of water and a 10-minute eye rest can help. If it persists, talk to a healthcare professional.';
+    } else if (isPoorSleep) {
+      suggest = 'A consistent bedtime and less late caffeine can help with rest. If poor sleep continues, consider talking to a healthcare professional.';
+    }
+    setGuidance(suggest);
+    setStatusText('Done - check the notes on the right, then log them.');
+    setHasProcessed(true);
+  };
+
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        recognition.lang = 'en-US';
-
-        recognition.onstart = () => {
-          setIsListening(true);
-          setStatusText('Listening to your voice...');
-        };
-
-        recognition.onresult = (event) => {
-          const speechResult = event.results[0][0].transcript;
-          processVoiceInput(speechResult);
-        };
-
-        recognition.onerror = () => {
-          // Fallback gracefully to simulated processing
-          simulateVoiceCapture(selectedPreset);
-        };
-
-        recognition.onend = () => {
-          setIsListening(false);
-        };
-
-        recognitionRef.current = recognition;
-      } catch (e) {
-        console.log("Speech recognition not supported in this browser:", e);
-      }
+    if (!SpeechRecognition) {
+      setSpeechSupported(false);
+      setStatusText("Voice input isn't supported in this browser - type below instead (Chrome and Edge support it).");
+      return undefined;
     }
-  }, [selectedPreset]);
 
-  const processVoiceInput = (text) => {
-    setIsListening(false);
-    setStatusText('Analyzing speech signals with AI...');
-    setTranscription(text);
-    setSavedToJournal(false);
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = navigator.language || 'en-US';
 
-    // Simple heuristic parser for dynamic voice inputs
-    const lower = text.toLowerCase();
-    const isPoorSleep = lower.includes('sleep') || lower.includes('tired') || lower.includes('insomnia');
-    const isWorkout = lower.includes('run') || lower.includes('jog') || lower.includes('workout') || lower.includes('gym');
-    const isHeadache = lower.includes('headache') || lower.includes('pain') || lower.includes('stress');
+    recognition.onstart = () => {
+      setIsListening(true);
+      setStatusText('Listening...');
+    };
 
-    setTimeout(() => {
-      let tags = {
-        sleep: isPoorSleep ? 'Poor / Disrupted' : 'Normal',
-        energy: isPoorSleep ? 'Low' : isWorkout ? 'High' : 'Moderate',
-        mood: isHeadache ? 'Stressed' : isPoorSleep ? 'Tired' : 'Good'
-      };
+    recognition.onresult = (event) => {
+      const speechResult = event.results[0][0].transcript;
+      setTypedText(speechResult);
+      processVoiceInput(speechResult);
+    };
 
-      let suggest = "Your recent input suggests maintaining regular sleep schedules, keeping hydrated, and taking brief mindful breaks.";
-      if (isWorkout) {
-        suggest = "Great aerobic workout! Remember to replenish fluids and gently stretch any tight muscle groups.";
-      } else if (isHeadache) {
-        suggest = "Screen fatigue and dehydration frequently coincide with mild headaches. Try drinking a glass of water and resting your eyes for 10 minutes.";
-      }
-
-      setUnderstanding(tags);
-      setGuidance(suggest);
-      setStatusText('AI Understanding complete');
-      setHasProcessed(true);
-    }, 1200);
-  };
-
-  const simulateVoiceCapture = (preset) => {
-    setIsListening(true);
-    setStatusText('Listening to microphone...');
-    setHasProcessed(false);
-    setSavedToJournal(false);
-    setSelectedPreset(preset);
-
-    setTimeout(() => {
-      setStatusText('Transcribing speech audio...');
-    }, 800);
-
-    setTimeout(() => {
-      setStatusText('Extracting wellness markers...');
-      setTranscription(preset.transcription);
-    }, 1600);
-
-    setTimeout(() => {
+    recognition.onerror = (event) => {
       setIsListening(false);
-      setUnderstanding(preset.understanding);
-      setGuidance(preset.guidance);
-      setStatusText('Analysis complete');
-      setHasProcessed(true);
-    }, 2400);
-  };
+      setStatusText(
+        event.error === 'not-allowed' || event.error === 'service-not-allowed'
+          ? 'Microphone access is blocked. Allow it in your browser settings, or type below instead.'
+          : event.error === 'no-speech'
+            ? "I didn't catch anything. Tap the microphone and try again, or type below."
+            : 'Voice input ran into a problem. You can type below instead.'
+      );
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    return () => {
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+      try { recognition.abort(); } catch { /* not started */ }
+    };
+  }, []);
 
   const handleMicClick = () => {
+    if (!recognitionRef.current) return;
     if (isListening) {
-      if (recognitionRef.current) recognitionRef.current.stop();
-      setIsListening(false);
-      setStatusText('Tap microphone to speak');
+      recognitionRef.current.stop();
       return;
     }
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.start();
-      } catch {
-        simulateVoiceCapture(selectedPreset);
-      }
-    } else {
-      simulateVoiceCapture(selectedPreset);
+    try {
+      recognitionRef.current.start();
+    } catch {
+      setStatusText('Could not start the microphone. You can type below instead.');
     }
   };
 
   const handleSaveToHistory = () => {
+    if (!hasProcessed || !transcription.trim()) return;
     addVoiceLog(transcription, understanding);
     setSavedToJournal(true);
   };
@@ -166,13 +151,13 @@ export default function SpeakView() {
           marginBottom: '6px'
         }}>
           <Mic size={16} />
-          <span>Natural Voice Wellness Logger</span>
+          <span>Voice Wellness Journal</span>
         </div>
         <h1 style={{ fontSize: '2.2rem', fontWeight: 800, marginBottom: '6px' }}>
           Speak to HealthSnap
         </h1>
         <p style={{ fontSize: '1rem', color: 'var(--text-secondary)', margin: 0 }}>
-          Tell us how you're feeling or describe your day.
+          Say or type how you're feeling, and keep a quick wellness note.
         </p>
       </div>
 
@@ -235,7 +220,11 @@ export default function SpeakView() {
 
             <button
               onClick={handleMicClick}
+              disabled={!speechSupported}
+              aria-label={isListening ? 'Stop listening' : 'Start speaking'}
               style={{
+                opacity: speechSupported ? 1 : 0.45,
+                cursor: speechSupported ? 'pointer' : 'not-allowed',
                 width: '110px',
                 height: '110px',
                 borderRadius: '50%',
@@ -275,27 +264,50 @@ export default function SpeakView() {
           </div>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, maxWidth: '280px' }}>
             {isListening
-              ? 'HealthSnap is processing your voice stream...'
-              : 'Tap above or pick a sample scenario below to test AI transcription.'}
+              ? 'Speak now - tap again to stop.'
+              : 'Your browser turns speech into text. Nothing is saved until you choose to log it.'}
           </p>
+
+          {/* Typing fallback / editor */}
+          <div style={{ width: '100%', marginTop: '24px', textAlign: 'left' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+              Or type it
+            </label>
+            <textarea
+              value={typedText}
+              onChange={(e) => setTypedText(e.target.value)}
+              placeholder="e.g. I slept badly and feel tired today"
+              rows={3}
+              maxLength={600}
+              style={{ width: '100%', padding: '12px 14px', fontSize: '0.9rem', resize: 'vertical' }}
+            />
+            <button
+              onClick={() => processVoiceInput(typedText)}
+              disabled={!typedText.trim() || isListening}
+              className="btn-secondary"
+              style={{ width: '100%', padding: '10px', fontSize: '0.88rem', marginTop: '8px' }}
+            >
+              Read my note
+            </button>
+          </div>
 
           {/* Preset Prompts Selector */}
           <div style={{ width: '100%', marginTop: '28px', textAlign: 'left' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Quick Demo Voice Prompts:
+              Example phrases (tap to use):
             </span>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
               {SPEAK_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
-                  onClick={() => simulateVoiceCapture(preset)}
+                  onClick={() => setTypedText(preset.transcription)}
                   disabled={isListening}
                   style={{
                     padding: '10px 14px',
                     textAlign: 'left',
-                    background: selectedPreset.id === preset.id ? 'rgba(6, 182, 212, 0.1)' : 'var(--bg-subtle)',
-                    border: selectedPreset.id === preset.id ? '1px solid var(--secondary)' : '1px solid var(--border-subtle)',
+                    background: typedText === preset.transcription ? 'rgba(6, 182, 212, 0.1)' : 'var(--bg-subtle)',
+                    border: typedText === preset.transcription ? '1px solid var(--secondary)' : '1px solid var(--border-subtle)',
                     borderRadius: 'var(--radius-md)',
                     cursor: 'pointer',
                     transition: 'all var(--transition-fast)'
@@ -313,7 +325,7 @@ export default function SpeakView() {
           </div>
         </div>
 
-        {/* Right Column: AI Understanding & Guidance */}
+        {/* Right Column: what was picked up & guidance */}
         <div style={{
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-subtle)',
@@ -321,13 +333,25 @@ export default function SpeakView() {
           padding: '28px',
           boxShadow: 'var(--shadow-md)'
         }}>
+          {!hasProcessed ? (
+            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '48px 12px' }}>
+              <Mic size={40} style={{ opacity: 0.4, marginBottom: '10px' }} />
+              <p style={{ fontSize: '0.95rem', margin: '0 0 6px 0', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                Nothing recorded yet
+              </p>
+              <p style={{ fontSize: '0.84rem', margin: 0, lineHeight: 1.5 }}>
+                Speak or type how you feel. We'll pull out sleep, energy and mood cues, and you can log them to your wellness history.
+              </p>
+            </div>
+          ) : (
+          <>
           {/* Transcribed Speech Card */}
           <div style={{ marginBottom: '22px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Transcribed Audio
+                What you said
               </span>
-              <span className="badge-tag badge-blue">Natural Language</span>
+              <span className="badge-tag badge-blue">Your words</span>
             </div>
 
             <div style={{
@@ -349,7 +373,7 @@ export default function SpeakView() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
               <BrainCircuit size={20} color="var(--accent-purple)" />
               <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-                AI Understanding
+                What we picked up
               </h3>
             </div>
 
@@ -360,7 +384,7 @@ export default function SpeakView() {
               padding: '16px'
             }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Detected Wellness Information:
+                Wellness cues found in your note (keyword-based):
               </span>
 
               <div style={{
@@ -433,7 +457,7 @@ export default function SpeakView() {
           }}>
             <Info size={16} style={{ flexShrink: 0 }} />
             <span>
-              <strong>Ethical Notice:</strong> HealthSnap does not make clinical diagnoses. Consult a medical professional for persisting symptoms.
+              <strong>Notice:</strong> HealthSnap does not make clinical diagnoses. Consult a medical professional for persisting symptoms.
             </span>
           </div>
 
@@ -471,6 +495,8 @@ export default function SpeakView() {
               View Journal
             </button>
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

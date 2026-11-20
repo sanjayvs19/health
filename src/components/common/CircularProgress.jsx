@@ -1,12 +1,13 @@
 import React from 'react';
 
 export default function CircularProgress({
-  score = 78,
+  score = 0,
   max = 100,
   size = 170,
   strokeWidth = 11,
   label = "Today's Wellness Score",
-  status = "Good"
+  status = "Good",
+  showLabel = true
 }) {
   const radius = (size - strokeWidth * 2) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -72,46 +73,48 @@ export default function CircularProgress({
       </svg>
 
       {/* Center content */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        textAlign: 'center',
-        padding: '10px'
-      }}>
+      {showLabel && (
         <div style={{
-          fontSize: '2.4rem',
-          fontWeight: '800',
-          fontFamily: 'var(--font-heading)',
-          lineHeight: 1,
-          color: 'var(--text-main)',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
           display: 'flex',
-          alignItems: 'baseline',
-          gap: '2px'
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          padding: '10px'
         }}>
-          <span>{score}</span>
-          <span style={{ fontSize: '1rem', fontWeight: '500', color: 'var(--text-muted)' }}>/{max}</span>
+          <div style={{
+            fontSize: '2.4rem',
+            fontWeight: '800',
+            fontFamily: 'var(--font-heading)',
+            lineHeight: 1,
+            color: 'var(--text-main)',
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: '2px'
+          }}>
+            <span>{score > 0 ? score : '--'}</span>
+            <span style={{ fontSize: '1rem', fontWeight: '500', color: 'var(--text-muted)' }}>/{max}</span>
+          </div>
+          <div style={{
+            fontSize: '0.75rem',
+            fontWeight: '600',
+            color: 'var(--primary)',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            marginTop: '4px',
+            background: 'rgba(16, 185, 129, 0.1)',
+            padding: '2px 8px',
+            borderRadius: '999px'
+          }}>
+            {score > 0 ? status : 'No data'}
+          </div>
         </div>
-        <div style={{
-          fontSize: '0.75rem',
-          fontWeight: '600',
-          color: 'var(--primary)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          marginTop: '4px',
-          background: 'rgba(16, 185, 129, 0.1)',
-          padding: '2px 8px',
-          borderRadius: '999px'
-        }}>
-          {status}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

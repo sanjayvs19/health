@@ -23,6 +23,13 @@ import AuthModal from './AuthModal';
 export default function LandingPage() {
   const { setActiveView, setIsAuth, theme, toggleTheme } = useWellness();
   const [authOpen, setAuthOpen] = useState(false);
+  const [authStart, setAuthStart] = useState('login');
+
+  // Real accounts are the main path; the demo is a clearly separate, secondary one.
+  const openAuth = (startMode) => {
+    setAuthStart(startMode);
+    setAuthOpen(true);
+  };
 
   const handleLaunchApp = () => {
     setIsAuth(true);
@@ -190,7 +197,7 @@ export default function LandingPage() {
           </button>
 
           <button
-            onClick={() => setAuthOpen(true)}
+            onClick={() => openAuth('login')}
             className="btn-secondary"
             style={{ padding: '8px 18px', fontSize: '0.88rem' }}
           >
@@ -198,12 +205,12 @@ export default function LandingPage() {
           </button>
 
           <button
-            onClick={handleLaunchApp}
+            onClick={() => openAuth('signup')}
             className="btn-primary"
             style={{ padding: '8px 20px', fontSize: '0.88rem' }}
           >
             <Sparkles size={16} />
-            <span>Launch Demo</span>
+            <span>Create Account</span>
           </button>
         </div>
       </header>
@@ -262,12 +269,22 @@ export default function LandingPage() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
             <button
-              onClick={handleLaunchApp}
+              onClick={() => openAuth('signup')}
               className="btn-primary"
               style={{ padding: '14px 30px', fontSize: '1.05rem' }}
             >
-              <span>Get Started</span>
+              <span>Create Free Account</span>
               <ArrowRight size={18} />
+            </button>
+
+            <button
+              onClick={handleLaunchApp}
+              className="btn-secondary"
+              style={{ padding: '14px 28px', fontSize: '1.05rem' }}
+              title="Look around with sample data - nothing is saved"
+            >
+              <Play size={16} />
+              <span>Try the Demo</span>
             </button>
 
             <a
@@ -646,11 +663,11 @@ export default function LandingPage() {
           </p>
 
           <button
-            onClick={handleLaunchApp}
+            onClick={() => openAuth('signup')}
             className="btn-primary"
             style={{ padding: '12px 28px', fontSize: '0.95rem' }}
           >
-            <span>Launch HealthSnap Prototype</span>
+            <span>Create Your Free Account</span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -674,7 +691,7 @@ export default function LandingPage() {
       </footer>
 
       {/* Auth Modal */}
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal isOpen={authOpen} initialMode={authStart} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

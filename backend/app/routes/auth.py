@@ -2,14 +2,16 @@ import json
 import secrets
 import hashlib
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from app.config import settings
 from app.database import get_db
 from app.models.user import User
 from app.models.password_reset import PasswordResetToken
 from app.schemas.auth import UserSignUp, UserLogin, ForgotPasswordRequest, ResetPasswordRequest, Token, UserResponse
 from app.utils.security import verify_password, get_password_hash, create_access_token
 from app.utils.dependencies import get_current_user
+from app.utils.mailer import send_email
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -96,26 +98,39 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
     )
 
 @router.post("/forgot-password")
-def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    data: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
     """
     Begin password recovery:
-    - Generates a short-lived reset key
-    - Stores only a hash of the key in the database
-    NOTE: In production this key should be emailed to the user. HealthSnap
-    currently has no email provider, so it is returned in the response for
-    development/demo use only.
+    - Generates a short-lived reset key and stores only its hash
+    - E-mails the key to the account owner (when SMTP is configured)
+    - Always answers the same way, whether or not the e-mail is registered, so
+      the endpoint cannot be used to discover who has an account
+    The key is only ever returned in the response when EXPOSE_RESET_TOKEN=true
+    (local development without SMTP).
     """
     user = db.query(User).filter(User.email == data.email.lower()).first()
-    raw_token = secrets.token_urlsafe(32)
+
+    response = {
+        "message": (
+            "If an account exists for this email, a reset key has been sent to it. "
+            f"The key expires in {RESET_TOKEN_MINUTES} minutes."
+            if settings.SMTP_ENABLED else
+            "Password reset by e-mail is not set up on this server yet. "
+            "Please contact the site administrator."
+        ),
+        "email_delivery": settings.SMTP_ENABLED,
+        "reset_token": None,
+    }
 
     if not user:
-        return {
-            "message": "If an account exists for this email, a password reset key has been generated. The key expires in 30 minutes.",
-            "reset_token": None
-        }
+        return response
 
+    raw_token = secrets.token_urlsafe(32)
     db.query(PasswordResetToken).filter(PasswordResetToken.email == user.email).delete()
-
     db.add(PasswordResetToken(
         email=user.email,
         token_hash=hashlib.sha256(raw_token.encode()).hexdigest(),
@@ -123,10 +138,29 @@ def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
     ))
     db.commit()
 
-    return {
-        "message": "A password reset key has been generated. The key expires in 30 minutes.",
-        "reset_token": raw_token
-    }
+    if settings.SMTP_ENABLED:
+        background_tasks.add_task(
+            send_email,
+            user.email,
+            f"Your {settings.PROJECT_NAME} password reset key",
+            (
+                f"Hi {user.full_name},\n\n"
+                f"Use this key to choose a new {settings.PROJECT_NAME} password "
+                f"(valid for {RESET_TOKEN_MINUTES} minutes):\n\n"
+                f"    {raw_token}\n\n"
+                "If you did not ask for this, you can ignore this e-mail - "
+                "your password has not been changed.\n"
+            ),
+        )
+
+    if settings.EXPOSE_RESET_TOKEN:
+        response["reset_token"] = raw_token
+        response["message"] = (
+            f"Development mode: your reset key is shown below (valid for {RESET_TOKEN_MINUTES} minutes)."
+        )
+        response["email_delivery"] = False
+
+    return response
 
 @router.post("/reset-password")
 def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
