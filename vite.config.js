@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
 
+  // Sub-path the site is served from. '/' for Render/Docker and local dev;
+  // the GitHub Pages workflow sets VITE_BASE=/<repo-name>/.
+  base: process.env.VITE_BASE || '/',
+
   // In dev, proxy /api/* to the local FastAPI backend so VITE_API_URL is not needed
   server: {
     proxy: {
