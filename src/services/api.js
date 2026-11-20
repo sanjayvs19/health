@@ -12,6 +12,14 @@ const BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
 
 const TOKEN_KEY = 'healthsnap_jwt_token';
 
+// GitHub Pages only serves static files. If the site is built for Pages without an API
+// address, every /api call lands on github.io and fails with a confusing 404/405.
+const API_NOT_CONFIGURED =
+  !BASE_URL && typeof window !== 'undefined' && /\.github\.io$/i.test(window.location.hostname);
+const API_NOT_CONFIGURED_MSG =
+  'The HealthSnap backend is not connected to this website yet. The site owner needs to deploy the API ' +
+  '(e.g. on Render) and set the VITE_API_URL repository variable. Demo Mode still works.';
+
 export const tokenStorage = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token) => localStorage.setItem(TOKEN_KEY, token),
@@ -19,6 +27,7 @@ export const tokenStorage = {
 };
 
 async function request(endpoint, options = {}) {
+  if (API_NOT_CONFIGURED) throw new Error(API_NOT_CONFIGURED_MSG);
   const url = `${BASE_URL}${endpoint}`;
   const token = tokenStorage.get();
 
