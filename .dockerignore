@@ -11,3 +11,5 @@ backend/**/__pycache__
 backend/*.db
 backend/*.db-*
 *.md
+**/firebase-key.json
+**/*firebase-adminsdk*.json

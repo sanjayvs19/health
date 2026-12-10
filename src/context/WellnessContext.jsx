@@ -20,6 +20,7 @@ import {
   EMPTY_NOTIFICATIONS
 } from '../types/data';
 import { api, tokenStorage } from '../services/api';
+import { computeLocalWellnessScore } from '../services/wellnessScore';
 
 const WellnessContext = createContext();
 
@@ -207,6 +208,25 @@ export function WellnessProvider({ children }) {
       console.warn("Unable to save to localStorage:", e);
     }
   }, [user, wellnessScore, activity, sleep, foodLogs, journalEntries, patterns, guidance, notifications, scopeEmail]);
+
+  // Demo mode has no backend, so derive the score from the sample data the user
+  // is looking at instead of showing a fixed seed value. Signed-in sessions (or a
+  // cached session whose backend is temporarily unreachable) keep the real score.
+  useEffect(() => {
+    if (authMode !== 'demo' || tokenStorage.get()) return;
+    const computed = computeLocalWellnessScore({ activity, sleep, foodLogs, journalEntries });
+    setWellnessScore(prev => {
+      if (
+        prev &&
+        prev.score === computed.score &&
+        prev.status === computed.status &&
+        JSON.stringify(prev.subScores) === JSON.stringify(computed.subScores)
+      ) {
+        return prev;
+      }
+      return computed;
+    });
+  }, [authMode, activity, sleep, foodLogs, journalEntries]);
 
   // Remember the current screen while logged in so a reload resumes there.
   useEffect(() => {
@@ -415,13 +435,6 @@ export function WellnessProvider({ children }) {
     };
     setFoodLogs(prev => [newLog, ...prev]);
 
-    // Recalculate score dynamically (+1 point for awareness)
-    setWellnessScore(prev => ({
-      ...prev,
-      score: Math.min(100, prev.score + 1),
-      trend: "+5 pts vs last week"
-    }));
-
     showToast(`📸 ${meal.name || meal.title || 'Meal'} logged to food diary!`);
 
     if (authMode === 'backend') {
@@ -439,6 +452,7 @@ export function WellnessProvider({ children }) {
           detected_items: meal.detectedItems || [],
           suggestion: meal.suggestion || ''
         });
+        await refreshDashboardFromBackend();
       } catch (e) {
         console.warn("Backend food log sync failed:", e.message);
       }
@@ -480,6 +494,7 @@ export function WellnessProvider({ children }) {
           duration: entry.duration,
           notes: entry.notes
         });
+        await refreshDashboardFromBackend();
       } catch (e) {
         console.warn("Backend self-report sync failed:", e.message);
       }
@@ -508,6 +523,7 @@ export function WellnessProvider({ children }) {
           transcript,
           autoSaveJournal: true
         });
+        await refreshDashboardFromBackend();
       } catch (e) {
         console.warn("Backend voice sync failed:", e.message);
       }
@@ -561,6 +577,7 @@ export function WellnessProvider({ children }) {
           rem_sleep: remSleep,
           light_sleep: lightSleep
         });
+        await refreshDashboardFromBackend();
       } catch (e) {
         console.warn("Backend sleep sync failed:", e.message);
       }
@@ -651,29 +668,20 @@ export function WellnessProvider({ children }) {
 
   // Quick activity adder
   const logQuickSteps = async (stepAmount) => {
-    let updatedSteps = 0;
-    let updatedGoal = 8000;
-    let updatedMin = 48;
-    let updatedKm = 4.3;
-    let updatedCal = 412;
+    const prev = activity || EMPTY_ACTIVITY;
+    const newSteps = prev.steps + stepAmount;
+    const newPercent = Math.min(100, Math.round((newSteps / Math.max(1, prev.goal)) * 100));
+    const newMin = prev.activeMinutes + Math.round(stepAmount / 100);
+    const newKm = parseFloat((prev.distanceKm + (stepAmount * 0.00075)).toFixed(1));
+    const newCal = prev.caloriesBurned + Math.round(stepAmount * 0.04);
 
-    setActivity(prev => {
-      const newSteps = prev.steps + stepAmount;
-      const newPercent = Math.min(100, Math.round((newSteps / prev.goal) * 100));
-      updatedSteps = newSteps;
-      updatedGoal = prev.goal;
-      updatedMin = prev.activeMinutes + Math.round(stepAmount / 100);
-      updatedKm = parseFloat((prev.distanceKm + (stepAmount * 0.00075)).toFixed(1));
-      updatedCal = prev.caloriesBurned + Math.round(stepAmount * 0.04);
-
-      return {
-        ...prev,
-        steps: newSteps,
-        percentAchieved: newPercent,
-        activeMinutes: updatedMin,
-        distanceKm: updatedKm,
-        caloriesBurned: updatedCal
-      };
+    setActivity({
+      ...prev,
+      steps: newSteps,
+      percentAchieved: newPercent,
+      activeMinutes: newMin,
+      distanceKm: newKm,
+      caloriesBurned: newCal
     });
 
     showToast(`🏃 Added +${stepAmount.toLocaleString()} steps! Keep moving!`);
@@ -681,12 +689,13 @@ export function WellnessProvider({ children }) {
     if (authMode === 'backend') {
       try {
         await api.activity.log({
-          steps: updatedSteps,
-          goal: updatedGoal,
-          active_minutes: updatedMin,
-          distance_km: updatedKm,
-          calories_burned: updatedCal
+          steps: newSteps,
+          goal: prev.goal,
+          active_minutes: newMin,
+          distance_km: newKm,
+          calories_burned: newCal
         });
+        await refreshDashboardFromBackend();
       } catch (e) {
         console.warn("Backend activity sync failed:", e.message);
       }

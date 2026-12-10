@@ -1,9 +1,17 @@
 # HealthSnap
 
 A wellness-tracking web app: log meals, sleep, steps and daily check-ins, and see simple
-summaries and reports. **React + Vite** frontend, **FastAPI** backend, SQLite or PostgreSQL.
+summaries and reports. **React + Vite** frontend, **FastAPI** backend, **Firebase (Cloud Firestore)** database.
 
 > HealthSnap is for habit awareness only. It does not diagnose or treat anything.
+
+## Set up the database (Firebase)
+
+1. Create a project at <https://console.firebase.google.com>.
+2. Open **Firestore Database** -> **Create database** -> production mode.
+3. Open **Project settings** -> **Service accounts** -> **Generate new private key**.
+4. Save the downloaded file as `backend/firebase-key.json`. It gives full access to your
+   data, so never commit or share it.
 
 ## Run it on your computer
 
@@ -34,15 +42,14 @@ The backend serves the built website as well, so there is **nothing to wire toge
 no CORS, no "frontend points at the wrong backend URL".
 
 **Render (easiest):** push this repo to GitHub -> Render dashboard -> *New* -> *Blueprint* -> pick the
-repo. [`render.yaml`](render.yaml) creates the service, a secret `SECRET_KEY` and a 1 GB disk for
-the SQLite database (a disk needs a paid plan - see the comments in the file for a free setup with
-an external PostgreSQL).
+repo. [`render.yaml`](render.yaml) creates the service and a secret `SECRET_KEY`. Paste the contents
+of your Firebase key file into `FIREBASE_CREDENTIALS_JSON` when asked.
 
 **Anywhere else (Fly, Railway, a VPS...):** build and run the [`Dockerfile`](Dockerfile).
 
 ```bash
 docker build -t healthsnap .
-docker run -p 8000:8000 -v healthsnap-data:/data -e SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(48))')" healthsnap
+docker run -p 8000:8000 -e FIREBASE_CREDENTIALS_JSON="$(cat backend/firebase-key.json)" -e SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(48))')" healthsnap
 ```
 
 ### Configuration (environment variables)
@@ -51,7 +58,7 @@ docker run -p 8000:8000 -v healthsnap-data:/data -e SECRET_KEY="$(python -c 'imp
 |---|---|---|
 | `SECRET_KEY` | **Yes** in production | Signs login tokens. Without it a random key is used and everyone is signed out on each restart. |
 | `ENVIRONMENT` | Recommended | Set to `production` when deployed (the Docker image does). |
-| `DATABASE_URL` | Optional | Default: SQLite file. For PostgreSQL: `postgresql://user:pass@host/db`. |
+| `FIREBASE_CREDENTIALS` or `FIREBASE_CREDENTIALS_JSON` | **Yes** | Path to the Firebase key file (default `backend/firebase-key.json`), or its contents. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Optional | Needed for **password-reset e-mails**. Without them, reset is switched off (users are told to contact you). |
 | `ANTHROPIC_API_KEY` | Optional | Turns on **AI estimates from meal photos** (Claude vision). Without it users type the values in. Keep it server-side only. |
 | `FOOD_AI_MODEL`, `FOOD_AI_DAILY_LIMIT`, `FOOD_AI_GLOBAL_DAILY_LIMIT` | Optional | Which model (default `claude-opus-5-5`), and how many photo analyses one user / all users may run per day - these cap your bill. |

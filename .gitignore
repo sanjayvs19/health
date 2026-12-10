@@ -5,6 +5,8 @@
 .env.local
 .env.*.local
 backend/.env
+firebase-key.json
+*firebase-adminsdk*.json
 
 # ========================
 # Frontend - Node / Vite

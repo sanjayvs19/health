@@ -13,6 +13,5 @@ python-dotenv==1.2.3
 reportlab==5.0.1
 # Photo analysis of meals (only used when ANTHROPIC_API_KEY is set)
 anthropic==1.11.0
-# Only used when DATABASE_URL points at PostgreSQL (recommended for free hosting tiers)
-psycopg2-binary==2.9.13
-# Optional MongoDB mirror (only if you set MONGODB_URI): pip install pymongo
+# Database: Firebase (Cloud Firestore)
+firebase-admin>=6.5,<8

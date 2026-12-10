@@ -86,6 +86,7 @@ export default function SnapFoodView() {
 
   const analyzeImage = async (previewUrl, file) => {
     setCustomImage(previewUrl);
+    setMeal(null); // never show the previous meal's values next to the new photo
     setSavedToDiary(false);
     setIsAnalyzing(true);
     setNotice('');

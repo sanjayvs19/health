@@ -9,23 +9,18 @@ services:
     name: healthsnap
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # A persistent disk (needed to keep SQLite data across deploys) requires a paid plan.
-    # To stay on the free plan instead: delete the `disk:` block, set `plan: free`, and
-    # set DATABASE_URL to a hosted PostgreSQL (Neon, Supabase, ...). Free services sleep
-    # after ~15 min idle, so the first visit can take up to a minute.
-    plan: starter
+    # Data is stored in Firebase, so no disk is needed. Free services sleep after ~15 min
+    # idle, so the first visit can take up to a minute.
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: healthsnap-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: ENVIRONMENT
         value: production
       - key: SECRET_KEY
         generateValue: true          # Render creates a strong random value once
-      - key: DATABASE_URL
-        value: sqlite:////data/healthsnap.db
+      # Contents of the Firebase service account key file.
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "1440"
       # Photo analysis of meals (optional). Render asks for the key when the Blueprint is

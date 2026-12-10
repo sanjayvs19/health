@@ -72,10 +72,6 @@ class Settings:
     ALGORITHM: str = os.getenv("ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
 
-    # Optional MongoDB mirror. Disabled unless MONGODB_URI is set explicitly.
-    MONGODB_URI: str = os.getenv("MONGODB_URI", "").strip()
-    MONGODB_DATABASE: str = os.getenv("MONGODB_DATABASE", "healthsnap")
-
     # Directory with the built frontend (``npm run build``). When it exists the
     # API serves the website too, so the whole app lives on a single URL.
     FRONTEND_DIST: Path = Path(os.getenv("FRONTEND_DIST") or (REPO_DIR / "dist"))

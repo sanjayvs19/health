@@ -9,16 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response, JSONResponse
 from sqlalchemy.orm import Session
 
-from app.database import (
-    get_db,
-    users_collection,
-    food_collection,
-    activity_collection,
-    sleep_collection,
-    checkins_collection,
-    wellness_collection,
-    ai_insights_collection
-)
+from app.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.sleep import SleepRecord
 from app.models.food import FoodRecord
@@ -34,7 +25,7 @@ DISCLAIMER_TEXT = (
 )
 
 # ==============================================================================
-# Helper Functions: Date Range & MongoDB/SQLAlchemy Fetching
+# Helper Functions: Date Range & Data Fetching
 # ==============================================================================
 
 def get_month_date_range(year: int, month: int):
@@ -53,64 +44,7 @@ def fetch_user_data_for_range(
 ) -> Dict[str, Any]:
     """
     Retrieve real records for the user within [start_d, end_d].
-    Checks MongoDB first if available; falls back to SQLite session.
     """
-    # 1. Try MongoDB
-    if activity_collection is not None:
-        try:
-            start_dt = datetime.combine(start_d, datetime.min.time())
-            end_dt = datetime.combine(end_d, datetime.max.time())
-            
-            # Query MongoDB collections
-            # Date can be stored as date string or datetime
-            date_strings = [(start_d + timedelta(days=i)).isoformat() for i in range((end_d - start_d).days + 1)]
-            
-            act_docs = list(activity_collection.find({
-                "user_id": str(user_id),
-                "record_date": {"$in": date_strings}
-            }))
-            
-            sleep_docs = list(sleep_collection.find({
-                "user_id": str(user_id),
-                "record_date": {"$in": date_strings}
-            }))
-            
-            food_docs = list(food_collection.find({
-                "user_id": str(user_id),
-                "$or": [
-                    {"created_at": {"$gte": start_dt, "$lte": end_dt}},
-                    {"date": {"$in": date_strings}}
-                ]
-            }))
-            
-            checkin_docs = list(checkins_collection.find({
-                "user_id": str(user_id),
-                "$or": [
-                    {"created_at": {"$gte": start_dt, "$lte": end_dt}},
-                    {"date": {"$in": date_strings}}
-                ]
-            }))
-            
-            wellness_docs = list(wellness_collection.find({
-                "user_id": str(user_id),
-                "$or": [
-                    {"created_at": {"$gte": start_dt, "$lte": end_dt}},
-                    {"date": {"$in": date_strings}}
-                ]
-            }))
-            
-            if act_docs or sleep_docs or food_docs or checkin_docs or wellness_docs:
-                return {
-                    "activities": act_docs,
-                    "sleep": sleep_docs,
-                    "food": food_docs,
-                    "checkins": checkin_docs,
-                    "wellness": wellness_docs
-                }
-        except Exception:
-            pass
-
-    # 2. SQLite Querying (Primary or Fallback)
     activities = db_session.query(ActivityRecord).filter(
         ActivityRecord.user_id == user_id,
         ActivityRecord.record_date >= start_d,
@@ -252,9 +186,9 @@ def generate_daily_report_data(
         "goal": "7–8h",
         "quality": sleep_today["quality"] if sleep_today else "Not recorded",
         "efficiency": f"{sleep_today['efficiency']}%" if sleep_today and sleep_today.get("efficiency") else "Not recorded",
-        "deep_sleep": f"{sleep_today['deep_sleep_min'] // 60}h {sleep_today['deep_sleep_min'] % 60}m" if sleep_today and sleep_today.get("deep_sleep_min") else "Not recorded",
-        "rem_sleep": f"{sleep_today['rem_sleep_min'] // 60}h {sleep_today['rem_sleep_min'] % 60}m" if sleep_today and sleep_today.get("rem_sleep_min") else "Not recorded",
-        "light_sleep": f"{sleep_today['light_sleep_min'] // 60}h {sleep_today['light_sleep_min'] % 60}m" if sleep_today and sleep_today.get("light_sleep_min") else "Not recorded"
+        "deep_sleep": (sleep_today.get("deep_sleep_min") if sleep_today else None) or "Not recorded",
+        "rem_sleep": (sleep_today.get("rem_sleep_min") if sleep_today else None) or "Not recorded",
+        "light_sleep": (sleep_today.get("light_sleep_min") if sleep_today else None) or "Not recorded"
     }
 
     # Food & Nutrition

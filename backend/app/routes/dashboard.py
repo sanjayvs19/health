@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from datetime import date
 from app.database import get_db
 from app.models.user import User
-from app.models.wellness import WellnessRecord
 from app.models.activity import ActivityRecord
 from app.models.sleep import SleepRecord
 from app.models.food import FoodRecord
@@ -13,6 +12,7 @@ from app.routes.auth import format_user_response
 from app.routes.food import format_food_response
 from app.services.ai_service import ai_service
 from app.services.weekly import weekly_activity, weekly_sleep, sleep_awareness_message
+from app.services.wellness_score import compute_and_store_wellness_score
 from app.utils.dependencies import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard Aggregation"])
@@ -28,29 +28,12 @@ def get_dashboard_data(
     - Real database values for score, activity, sleep, food, journal
     - Integrated AI patterns and guidance
     """
-    # 1. Latest wellness score (null until the user has one — no fake seeds)
-    score_dict = None
-    latest_score_rec = db.query(WellnessRecord).filter(
-        WellnessRecord.user_id == current_user.id
-    ).order_by(WellnessRecord.created_at.desc()).first()
-
-    if latest_score_rec:
-        score_dict = {
-            "score": latest_score_rec.score,
-            "max": latest_score_rec.max_score,
-            "status": latest_score_rec.status,
-            "trend": latest_score_rec.trend,
-            "subScores": {
-                "activity": latest_score_rec.activity_subscore,
-                "sleep": latest_score_rec.sleep_subscore,
-                "nutrition": latest_score_rec.nutrition_subscore,
-                "journal": latest_score_rec.journal_subscore
-            }
-        }
-
-    # 2. Activity status (null when the user has no record today — no fake seeds)
-    activity_dict = None
+    # 1. Wellness score computed from the user's own logs (null until the user has one — no fake seeds)
     today = date.today()
+    score_dict = compute_and_store_wellness_score(db, current_user.id, today)
+
+    # 2. Activity status (null when the user has no record today - no fake seeds)
+    activity_dict = None
     activity_rec = db.query(ActivityRecord).filter(
         ActivityRecord.user_id == current_user.id,
         ActivityRecord.record_date == today

@@ -23,10 +23,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY --from=web /app/dist /app/dist
 
-# SQLite data lives here by default. Mount a volume/disk on /data to keep it across deploys.
-ENV DATABASE_URL=sqlite:////data/healthsnap.db
-RUN mkdir -p /data
-VOLUME ["/data"]
+# Data is stored in Firebase: pass FIREBASE_CREDENTIALS_JSON when running the container.
 
 EXPOSE 8000
 # $PORT is provided by hosts such as Render / Railway / Fly; 8000 otherwise.

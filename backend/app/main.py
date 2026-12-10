@@ -4,7 +4,6 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from app.config import settings
-from app.database import engine, Base
 import app.models  # Ensures all models are registered on Base.metadata
 from app.routes import (
     auth_router,
@@ -21,9 +20,6 @@ from app.routes import (
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 logger = logging.getLogger("healthsnap")
-
-# Initialize database schema tables on startup
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="HealthSnap API",
