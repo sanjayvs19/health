@@ -131,7 +131,7 @@ export default function AIInsightsView() {
         {/* Input Signals Nodes */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))',
           gap: '14px',
           marginBottom: '28px'
         }}>
@@ -231,7 +231,7 @@ export default function AIInsightsView() {
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
           gap: '18px'
         }}>
           {patterns.map((pattern, idx) => {

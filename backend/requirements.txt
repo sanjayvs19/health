@@ -11,7 +11,7 @@ SQLAlchemy==2.0.52
 email-validator==2.3.0
 python-dotenv==1.2.3
 reportlab==5.0.1
-# Photo analysis of meals (only used when ANTHROPIC_API_KEY is set)
-anthropic==1.11.0
+# Photo analysis of meals uses the Gemini REST API through httpx (only used when GEMINI_API_KEY is set)
+httpx>=0.27,<1
 # Database: Firebase (Cloud Firestore)
 firebase-admin>=6.5,<8

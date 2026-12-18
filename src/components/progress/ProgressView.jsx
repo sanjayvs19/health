@@ -95,7 +95,7 @@ export default function ProgressView() {
       </div>
 
       {/* Grid of Clean Visual Progress Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '20px' }}>
         {/* 1. Activity Chart */}
         <div style={{
           background: 'var(--bg-surface)',
@@ -119,7 +119,7 @@ export default function ProgressView() {
             {weeklySteps.map((s, idx) => {
               const heightPct = Math.min(100, Math.max(12, (s.steps / 10000) * 100));
               return (
-                <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                <div key={idx} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
                   <div style={{
                     width: '100%',
                     maxWidth: '28px',
@@ -161,7 +161,7 @@ export default function ProgressView() {
             {weeklySleep.map((s, idx) => {
               const heightPct = Math.min(100, Math.max(12, (s.hours / 9) * 100));
               return (
-                <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                <div key={idx} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
                   <div style={{
                     width: '100%',
                     maxWidth: '28px',

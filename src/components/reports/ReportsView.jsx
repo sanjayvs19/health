@@ -519,7 +519,7 @@ export default function ReportsView() {
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
           gap: '14px'
         }}>
           {/* Daily Tab */}
@@ -875,7 +875,7 @@ export default function ReportsView() {
                 </div>
 
                 {/* Activity & Sleep Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '18px' }}>
                   {/* Activity */}
                   <div style={{ padding: '18px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
@@ -1004,7 +1004,7 @@ export default function ReportsView() {
                 {/* Weekly Summary Cards */}
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
                   gap: '14px'
                 }}>
                   <div style={{ padding: '16px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-lg)' }}>
@@ -1035,7 +1035,7 @@ export default function ReportsView() {
                       {reportData.activity_summary.steps_by_day.map((d, idx) => {
                         const heightPct = Math.min(100, Math.max(8, (d.steps / 10000) * 100));
                         return (
-                          <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                          <div key={idx} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
                             <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
                               {d.steps ? `${(d.steps / 1000).toFixed(1)}k` : '0'}
                             </span>
@@ -1064,7 +1064,7 @@ export default function ReportsView() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
                   gap: '14px'
                 }}>
                   <div style={{ padding: '16px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-lg)' }}>

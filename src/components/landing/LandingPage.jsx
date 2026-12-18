@@ -128,7 +128,7 @@ export default function LandingPage() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-app)', color: 'var(--text-main)' }}>
       {/* Landing Navigation Header */}
-      <header style={{
+      <header className="landing-header" style={{
         height: '76px',
         borderBottom: '1px solid var(--border-subtle)',
         background: 'var(--bg-glass)',
@@ -159,13 +159,13 @@ export default function LandingPage() {
             <h1 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, lineHeight: 1.1 }}>
               Health<span style={{ color: 'var(--primary)' }}>Snap</span>
             </h1>
-            <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <span className="landing-tagline" style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               AI Wellness Companion
             </span>
           </div>
         </div>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+        <nav className="landing-nav" style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
           <a href="#workflow" style={{ textDecoration: 'none', color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 500 }}>
             Workflow
           </a>
@@ -177,9 +177,10 @@ export default function LandingPage() {
           </a>
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div className="landing-actions" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <button
             onClick={toggleTheme}
+            className="landing-theme-btn"
             style={{
               width: '38px',
               height: '38px',
@@ -221,7 +222,7 @@ export default function LandingPage() {
         maxWidth: '1240px',
         margin: '0 auto',
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
         gap: '48px',
         alignItems: 'center'
       }}>
@@ -244,7 +245,7 @@ export default function LandingPage() {
             <span>AI-Powered Personal Wellness Prototype</span>
           </div>
 
-          <h2 style={{
+          <h2 className="landing-hero-title" style={{
             fontSize: '3.4rem',
             lineHeight: 1.1,
             fontWeight: 800,
@@ -476,7 +477,7 @@ export default function LandingPage() {
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
             gap: '20px'
           }}>
             {workflowSteps.map((step, idx) => {
@@ -558,7 +559,7 @@ export default function LandingPage() {
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
           gap: '24px'
         }}>
           {features.map((feat) => {

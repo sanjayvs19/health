@@ -76,10 +76,10 @@ class Settings:
     # API serves the website too, so the whole app lives on a single URL.
     FRONTEND_DIST: Path = Path(os.getenv("FRONTEND_DIST") or (REPO_DIR / "dist"))
 
-    # Photo analysis of meals (optional). Needs an Anthropic API key; without one the
-    # app falls back to manual meal entry. The key stays on the server - never in the website.
-    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
-    FOOD_AI_MODEL: str = os.getenv("FOOD_AI_MODEL", "claude-opus-5-5").strip()
+    # Photo analysis of meals (optional). Needs a Google Gemini API key (https://aistudio.google.com);
+    # without one the app falls back to manual meal entry. The key stays on the server.
+    GEMINI_API_KEY: str = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    FOOD_AI_MODEL: str = os.getenv("FOOD_AI_MODEL", "gemini-3.5-flash-lite").strip()
     # Spending guards: photo analyses allowed per user per day, and across all users per day.
     FOOD_AI_DAILY_LIMIT: int = int(os.getenv("FOOD_AI_DAILY_LIMIT", "15"))
     FOOD_AI_GLOBAL_DAILY_LIMIT: int = int(os.getenv("FOOD_AI_GLOBAL_DAILY_LIMIT", "300"))
@@ -106,7 +106,7 @@ class Settings:
 
     @property
     def FOOD_AI_ENABLED(self) -> bool:
-        return bool(self.ANTHROPIC_API_KEY)
+        return bool(self.GEMINI_API_KEY)
 
     @property
     def SMTP_ENABLED(self) -> bool:

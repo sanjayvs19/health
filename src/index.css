@@ -699,3 +699,41 @@ select:focus-visible, textarea:focus-visible {
   font-weight: 600;
   transition: color var(--transition-fast);
 }
+
+/* ==========================================================================
+   Phones
+   ========================================================================== */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, video, canvas { max-width: 100%; }
+
+@media (max-width: 720px) {
+  .landing-header { padding: 0 12px !important; height: 64px !important; gap: 8px; }
+  .landing-nav, .landing-tagline { display: none !important; }
+  .landing-actions { gap: 8px !important; }
+  .landing-actions .btn-secondary,
+  .landing-actions .btn-primary { padding: 8px 12px !important; font-size: 0.8rem !important; }
+  .landing-actions .btn-primary svg { display: none; }
+  .landing-actions .btn-secondary,
+  .landing-actions .btn-primary { white-space: nowrap; }
+  .landing-header h1 { font-size: 1.15rem !important; }
+  .landing-header > div:first-child { gap: 8px !important; }
+  .landing-header > div:first-child > div:first-child { width: 34px !important; height: 34px !important; flex-shrink: 0; }
+  .landing-hero-title { font-size: 2.4rem !important; }
+  .landing-hero-title > span { font-size: 1.45rem !important; }
+}
+
+@media (max-width: 420px) {
+  .landing-header > div:first-child > div:first-child { display: none !important; }
+  .landing-actions { gap: 6px !important; }
+  .landing-actions .btn-secondary,
+  .landing-actions .btn-primary { padding: 8px 10px !important; }
+}
+
+@media (max-width: 380px) {
+  .app-theme-btn, .landing-theme-btn { display: none !important; }
+}
+
+@media (max-width: 600px) {
+  .app-header { padding: 0 12px !important; }
+  .app-header-controls { gap: 6px !important; }
+}

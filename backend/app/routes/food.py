@@ -52,7 +52,7 @@ async def analyze_food_plate(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Estimate a meal's nutrition from a photo (needs ANTHROPIC_API_KEY):
+    Estimate a meal's nutrition from a photo (needs GEMINI_API_KEY):
     - Validates file type and size
     - Capped per user and per day to control cost
     - 501 when photo analysis is not enabled; the website then offers manual entry

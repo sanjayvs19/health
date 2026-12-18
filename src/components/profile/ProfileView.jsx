@@ -143,7 +143,7 @@ export default function ProfileView() {
       {/* Two Columns: Wellness Goals & Settings */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))',
         gap: '24px',
         marginBottom: '32px'
       }}>

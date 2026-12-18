@@ -268,7 +268,7 @@ export default function SnapFoodView() {
       {/* Main Interactive Grid */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
         gap: '28px',
         alignItems: 'start'
       }}>
@@ -603,7 +603,7 @@ export default function SnapFoodView() {
                 padding: '16px',
                 marginBottom: '20px'
               }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(110px, 100%), 1fr))', gap: '10px' }}>
                   {[
                     { key: 'calories', label: 'Calories (kcal)', icon: <Flame size={14} color="#ef4444" /> },
                     { key: 'protein', label: 'Protein (g)' },

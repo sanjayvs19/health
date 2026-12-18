@@ -164,7 +164,7 @@ export default function SpeakView() {
       {/* Main Grid */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))',
         gap: '28px',
         alignItems: 'start'
       }}>
@@ -389,7 +389,7 @@ export default function SpeakView() {
 
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))',
                 gap: '10px',
                 marginTop: '10px'
               }}>

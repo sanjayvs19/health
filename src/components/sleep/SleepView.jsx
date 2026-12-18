@@ -278,7 +278,7 @@ export default function SleepView() {
               <History size={14} />
               <span>Recent Wake-Up History</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '8px' }}>
               {wakeHistory.slice(0, 7).map((entry) => {
                 const s = getStatusText(entry);
                 return (
@@ -308,7 +308,7 @@ export default function SleepView() {
       {/* 3 Overview Metric Cards */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
         gap: '18px',
         marginBottom: '28px'
       }}>
@@ -395,7 +395,7 @@ export default function SleepView() {
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))',
             gap: '14px'
           }}>
             <div>
@@ -497,7 +497,7 @@ export default function SleepView() {
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px', marginTop: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: '14px', marginTop: '14px' }}>
             <div>
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '5px', display: 'block' }}>
                 Deep Sleep
@@ -634,6 +634,7 @@ export default function SleepView() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   flex: 1,
+                  minWidth: 0,
                   height: '100%',
                   justifyContent: 'flex-end',
                   cursor: 'pointer',

@@ -125,7 +125,14 @@ def main():
 
     # --- honest 'AI' features ---
     boundary = "----smoke"
-    png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082")
+    # A real model refuses a 1x1 image, so send a small colour gradient (not food -> 422).
+    import struct, zlib
+    size = 128
+    rows = b"".join(b"\x00" + bytes(v for x in range(size) for v in (x * 2, y * 2, 120)) for y in range(size))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
     multipart = (
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"salad.png\"\r\nContent-Type: image/png\r\n\r\n"
     ).encode() + png + f"\r\n--{boundary}--\r\n".encode()

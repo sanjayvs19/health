@@ -51,7 +51,7 @@ export default function TrackView() {
       </div>
 
       {/* 4 Core Tracking Sections */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '20px' }}>
         {/* 1. Food / Nutrition */}
         <div style={{
           background: 'var(--bg-surface)',

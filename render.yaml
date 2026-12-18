@@ -25,7 +25,7 @@ services:
         value: "1440"
       # Photo analysis of meals (optional). Render asks for the key when the Blueprint is
       # created; leave it empty and users simply type their meal values in.
-      - key: ANTHROPIC_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
       - key: FOOD_AI_DAILY_LIMIT
         value: "15"

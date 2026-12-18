@@ -60,8 +60,8 @@ docker run -p 8000:8000 -e FIREBASE_CREDENTIALS_JSON="$(cat backend/firebase-key
 | `ENVIRONMENT` | Recommended | Set to `production` when deployed (the Docker image does). |
 | `FIREBASE_CREDENTIALS` or `FIREBASE_CREDENTIALS_JSON` | **Yes** | Path to the Firebase key file (default `backend/firebase-key.json`), or its contents. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Optional | Needed for **password-reset e-mails**. Without them, reset is switched off (users are told to contact you). |
-| `ANTHROPIC_API_KEY` | Optional | Turns on **AI estimates from meal photos** (Claude vision). Without it users type the values in. Keep it server-side only. |
-| `FOOD_AI_MODEL`, `FOOD_AI_DAILY_LIMIT`, `FOOD_AI_GLOBAL_DAILY_LIMIT` | Optional | Which model (default `claude-opus-5-5`), and how many photo analyses one user / all users may run per day - these cap your bill. |
+| `GEMINI_API_KEY` | Optional | Turns on **AI estimates from meal photos** (Google Gemini vision; get a key at <https://aistudio.google.com/apikey>). Without it users type the values in. Keep it server-side only. |
+| `FOOD_AI_MODEL`, `FOOD_AI_DAILY_LIMIT`, `FOOD_AI_GLOBAL_DAILY_LIMIT` | Optional | Which model (default `gemini-3.5-flash-lite`), and how many photo analyses one user / all users may run per day - these cap your bill. |
 | `FRONTEND_CORS_ORIGINS` | Only if the site is hosted elsewhere | e.g. `https://my-site.vercel.app` |
 | `VITE_API_URL` | Only if the site is hosted elsewhere | Build-time URL of the API. Leave empty normally. |
 
@@ -82,8 +82,8 @@ server wakes up - the script waits for it.)
 - **Real:** accounts, logging of meals / sleep / steps / check-ins, daily-weekly-monthly reports
   (CSV / JSON / PDF), the 7-day charts, the pattern notes on the Insights page (computed from the
   user's own logs).
-- **AI photo estimates (optional):** with `ANTHROPIC_API_KEY` set, a meal photo is analysed by a
-  Claude vision model (`backend/app/services/food_service.py`) and fills in an **estimate** (name,
+- **AI photo estimates (optional):** with `GEMINI_API_KEY` set, a meal photo is analysed by a
+  Gemini vision model (`backend/app/services/food_service.py`) and fills in an **estimate** (name,
   calories, macros, ingredients, confidence) that the user can edit before saving. Photos are shrunk in
   the browser first, usage is capped per user and per day, and any failure falls back to manual entry.
   Without a key, `/api/food/analyze` answers `501` and users type the values in.

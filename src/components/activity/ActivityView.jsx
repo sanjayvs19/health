@@ -110,7 +110,7 @@ export default function ActivityView() {
       {/* 4 Metrics Cards */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
         gap: '16px',
         marginBottom: '28px'
       }}>
@@ -298,6 +298,7 @@ export default function ActivityView() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   flex: 1,
+                  minWidth: 0,
                   height: '100%',
                   justifyContent: 'flex-end',
                   cursor: 'pointer',

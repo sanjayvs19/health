@@ -24,7 +24,7 @@ export default function Header() {
   }, []);
 
   return (
-    <header style={{
+    <header className="app-header" style={{
       height: '66px',
       background: 'var(--bg-glass)',
       backdropFilter: 'blur(20px) saturate(180%)',
@@ -85,7 +85,7 @@ export default function Header() {
       </button>
 
       {/* ── Right Controls ── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className="app-header-controls" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
 
         {/* Landing page link */}
         <button
@@ -101,7 +101,7 @@ export default function Header() {
         {/* Theme toggle */}
         <button
           onClick={toggleTheme}
-          className="icon-btn"
+          className="icon-btn app-theme-btn"
           title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
         >
           {theme === 'light'
@@ -207,7 +207,7 @@ export default function Header() {
               {authMode === 'backend' ? '✓ Verified' : 'Demo'}
             </div>
           </div>
-          <ChevronDown size={13} color="var(--text-muted)" />
+          <ChevronDown size={13} color="var(--text-muted)" className="hide-on-mobile" />
         </button>
       </div>
 
