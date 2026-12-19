@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.activity import ActivityRecord
 from app.schemas.activity import ActivityCreate, ActivityResponse, ActivitySummaryResponse, WeeklyActivityItem
 from app.services.weekly import weekly_activity
+from app.utils import clock
 from app.utils.dependencies import get_current_user
 
 router = APIRouter(prefix="/activity", tags=["Activity & Movement"])
@@ -18,7 +19,7 @@ def log_activity(
     current_user: User = Depends(get_current_user)
 ):
     """Log or update daily activity metrics"""
-    rec_date = activity_in.record_date or date.today()
+    rec_date = activity_in.record_date or clock.today()
     record = db.query(ActivityRecord).filter(
         ActivityRecord.user_id == current_user.id,
         ActivityRecord.record_date == rec_date
@@ -58,7 +59,7 @@ def get_activity_summary(
     current_user: User = Depends(get_current_user)
 ):
     """Retrieve today's activity (null if nothing is logged yet) and the real 7-day history"""
-    today = date.today()
+    today = clock.today()
     record = db.query(ActivityRecord).filter(
         ActivityRecord.user_id == current_user.id,
         ActivityRecord.record_date == today

@@ -28,6 +28,8 @@ from typing import Dict, Optional
 
 from sqlalchemy.orm import Session
 
+from app.utils import clock
+
 from app.models.activity import ActivityRecord
 from app.models.food import FoodRecord
 from app.models.self_report import SelfReport
@@ -138,8 +140,7 @@ def _window_bounds(today: date, offset_days: int):
 
 
 def _subscores(db: Session, user_id: int, start: date, end: date) -> Dict[str, Optional[int]]:
-    start_dt = datetime.combine(start, time.min)
-    end_dt = datetime.combine(end, time.max)
+    start_dt, end_dt = clock.day_bounds_utc(start, end)
 
     # Activity: how close each logged day got to the step and active-minute goals.
     activities = db.query(ActivityRecord).filter(
@@ -189,7 +190,7 @@ def _subscores(db: Session, user_id: int, start: date, end: date) -> Dict[str, O
             _range_score(fat_cal / total * 100, 20, 35),
         ]))
     nutrition_perf = _mean(meal_scores)
-    nutrition_days = len({f.created_at.date() for f in foods if f.created_at})
+    nutrition_days = len({clock.local_date(f.created_at) for f in foods if f.created_at})
 
     # Journal: subjective check-ins (feeling + severity).
     reports = db.query(SelfReport).filter(
@@ -202,7 +203,7 @@ def _subscores(db: Session, user_id: int, start: date, end: date) -> Dict[str, O
         + 0.3 * SEVERITY_SCORES.get((r.severity or "").strip().lower(), 80)
         for r in reports
     ])
-    journal_days = len({r.created_at.date() for r in reports if r.created_at})
+    journal_days = len({clock.local_date(r.created_at) for r in reports if r.created_at})
 
     return {
         "activity": _blend(activity_perf, activity_days),
@@ -243,7 +244,7 @@ def _trend(current: int, previous: Optional[int]) -> str:
 
 def compute_wellness_score(db: Session, user_id: int, today: Optional[date] = None) -> Optional[Dict]:
     """Return the computed wellness score payload, or ``None`` if nothing is logged."""
-    today = today or date.today()
+    today = today or clock.today()
 
     current = _subscores(db, user_id, *_window_bounds(today, 0))
     score = _overall(current)
@@ -277,9 +278,8 @@ def compute_and_store_wellness_score(
     if result is None:
         return None
 
-    day = today or date.today()
-    start_dt = datetime.combine(day, time.min)
-    end_dt = datetime.combine(day, time.max)
+    day = today or clock.today()
+    start_dt, end_dt = clock.day_bounds_utc(day, day)
 
     record = db.query(WellnessRecord).filter(
         WellnessRecord.user_id == user_id,

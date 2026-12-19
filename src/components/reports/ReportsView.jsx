@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useWellness } from '../../context/WellnessContext';
 import { api } from '../../services/api';
+import { localDateKey } from '../../utils/dates';
 import DisclaimerBanner from '../common/DisclaimerBanner';
 import {
   FileText,
@@ -27,7 +28,7 @@ export default function ReportsView() {
   const [reportType, setReportType] = useState('daily'); // 'daily', 'weekly', 'monthly'
 
   // Date selection states (Default to today)
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateKey();
   const [selectedDate, setSelectedDate] = useState(todayStr);
 
   // Weekly range (defaults to last 7 days)
@@ -46,9 +47,8 @@ export default function ReportsView() {
 
   // Calculate 7-day start date for weekly
   const getWeeklyStartDate = (endDateStr) => {
-    const d = new Date(endDateStr);
-    d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
+    const [y, m, day] = endDateStr.split('-').map(Number);
+    return localDateKey(new Date(y, m - 1, day - 6));
   };
 
   const weeklyStartDate = getWeeklyStartDate(weeklyEndDate);

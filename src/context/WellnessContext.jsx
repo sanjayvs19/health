@@ -113,9 +113,16 @@ export function WellnessProvider({ children }) {
 
   const [wellnessScore, setWellnessScore] = useState(() => loadState('score', isScopedSession() ? EMPTY_WELLNESS_SCORE : INITIAL_WELLNESS_SCORE));
 
-  const [activity, setActivity] = useState(() => loadState('activity', isScopedSession() ? EMPTY_ACTIVITY : INITIAL_ACTIVITY));
+  // Today's steps and sleep are daily numbers: a signed-in account starts from empty and
+  // gets today's real values from the server, never yesterday's cached copy.
+  const signedInAtStart = () => isScopedSession() && !!tokenStorage.get();
+  const [activity, setActivity] = useState(() => (
+    signedInAtStart() ? EMPTY_ACTIVITY : loadState('activity', isScopedSession() ? EMPTY_ACTIVITY : INITIAL_ACTIVITY)
+  ));
 
-  const [sleep, setSleep] = useState(() => loadState('sleep', isScopedSession() ? EMPTY_SLEEP : INITIAL_SLEEP));
+  const [sleep, setSleep] = useState(() => (
+    signedInAtStart() ? EMPTY_SLEEP : loadState('sleep', isScopedSession() ? EMPTY_SLEEP : INITIAL_SLEEP)
+  ));
 
   const [foodLogs, setFoodLogs] = useState(() => loadState('food', isScopedSession() ? EMPTY_FOOD_LOGS : INITIAL_FOOD_LOGS));
 
@@ -194,6 +201,28 @@ export function WellnessProvider({ children }) {
       console.warn("Could not load dashboard from backend:", err.message);
     }
   }, []);
+
+  // When the calendar day changes while the app is open (or a phone wakes up the next
+  // morning), reload today's numbers instead of leaving yesterday's on screen.
+  const lastDayRef = useRef(dateKey(new Date()));
+  const [, setDayTick] = useState(0);
+  useEffect(() => {
+    const checkNewDay = () => {
+      const today = dateKey(new Date());
+      if (today === lastDayRef.current) return;
+      lastDayRef.current = today;
+      setDayTick(t => t + 1);                      // re-render so every "today" filter moves on
+      if (tokenStorage.get()) refreshDashboardFromBackend();
+    };
+    const timer = setInterval(checkNewDay, 30000);
+    document.addEventListener('visibilitychange', checkNewDay);
+    window.addEventListener('focus', checkNewDay);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkNewDay);
+      window.removeEventListener('focus', checkNewDay);
+    };
+  }, [refreshDashboardFromBackend]);
 
   // Check auth session on startup
   useEffect(() => {
@@ -465,7 +494,7 @@ export function WellnessProvider({ children }) {
   const addFoodLog = async (meal) => {
     const newLog = {
       id: `food-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: dateKey(new Date()),
       timestamp: 'Just now',
       title: meal.name || meal.title,
       calories: meal.calories,
@@ -505,7 +534,7 @@ export function WellnessProvider({ children }) {
   const addJournalEntry = async (entry) => {
     const newEntry = {
       id: `journal-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: dateKey(new Date()),
       timestamp: 'Just now',
       ...entry
     };

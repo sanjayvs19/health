@@ -1,5 +1,6 @@
 import React from 'react';
 import { useWellness } from '../../context/WellnessContext';
+import { localDateKey } from '../../utils/dates';
 import DisclaimerBanner from '../common/DisclaimerBanner';
 import {
   ClipboardList,
@@ -18,7 +19,7 @@ import {
 export default function TrackView() {
   const { setActiveView, activity, sleep, foodLogs, journalEntries } = useWellness();
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateKey();
   const todaysMeals = (foodLogs || []).filter(f => f.date === todayStr || !f.date);
   const latestMeal = todaysMeals[0] || (foodLogs && foodLogs[0]);
   const latestCheckin = journalEntries && journalEntries[0];

@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.sleep import SleepRecord
 from app.schemas.sleep import SleepCreate, SleepResponse, SleepSummaryResponse, WeeklySleepItem
 from app.services.weekly import weekly_sleep, sleep_awareness_message, format_duration
+from app.utils import clock
 from app.utils.dependencies import get_current_user
 
 router = APIRouter(prefix="/sleep", tags=["Sleep & Recovery"])
@@ -18,7 +19,7 @@ def log_sleep(
     current_user: User = Depends(get_current_user)
 ):
     """Log or update daily sleep record"""
-    rec_date = sleep_in.record_date or date.today()
+    rec_date = sleep_in.record_date or clock.today()
     record = db.query(SleepRecord).filter(
         SleepRecord.user_id == current_user.id,
         SleepRecord.record_date == rec_date
@@ -61,7 +62,7 @@ def get_sleep_summary(
     current_user: User = Depends(get_current_user)
 ):
     """Retrieve today's sleep record (null if nothing is logged yet) and the real 7-day history"""
-    today = date.today()
+    today = clock.today()
     record = db.query(SleepRecord).filter(
         SleepRecord.user_id == current_user.id,
         SleepRecord.record_date == today

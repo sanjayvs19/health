@@ -8,6 +8,8 @@
 //   in development Vite proxies /api to http://localhost:8000 (see vite.config.js).
 // - Set VITE_API_URL only when the website is hosted separately from the API
 //   (e.g. site on Vercel, API on Render). No trailing slash.
+import { utcOffsetMinutes } from '../utils/dates';
+
 const BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
 
 const TOKEN_KEY = 'healthsnap_jwt_token';
@@ -38,6 +40,9 @@ async function request(endpoint, options = {}) {
   if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
   }
+
+  // Tell the server which calendar day it is for this person (it runs in UTC).
+  headers['X-UTC-Offset'] = String(utcOffsetMinutes());
 
   // If body is an object and not FormData, stringify it and set JSON header
   let body = options.body;

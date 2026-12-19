@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from typing import List
+from app.utils import clock
 from sqlalchemy.orm import Session
 from app.models.activity import ActivityRecord
 from app.models.sleep import SleepRecord
@@ -31,7 +32,7 @@ class AIAnalysisService:
 
     @staticmethod
     def analyze_user_wellness(db: Session, user_id: int) -> AIAnalysisResponse:
-        since = date.today() - timedelta(days=13)
+        since = clock.today() - timedelta(days=13)
         activities = db.query(ActivityRecord).filter(
             ActivityRecord.user_id == user_id, ActivityRecord.record_date >= since
         ).order_by(ActivityRecord.record_date.desc()).all()

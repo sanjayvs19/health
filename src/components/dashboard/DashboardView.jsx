@@ -1,5 +1,6 @@
 import React from 'react';
 import { useWellness } from '../../context/WellnessContext';
+import { localDateKey } from '../../utils/dates';
 import CircularProgress from '../common/CircularProgress';
 import DisclaimerBanner from '../common/DisclaimerBanner';
 import {
@@ -56,7 +57,7 @@ export default function DashboardView() {
 
   const { text: greetText, emoji: greetEmoji } = getGreeting();
   const firstName = (user?.name || 'Friend').split(' ')[0];
-  const todayStr  = new Date().toISOString().slice(0, 10);
+  const todayStr  = localDateKey();
 
   const todaysMeals   = (foodLogs      || []).filter(f => f.date === todayStr || (authMode !== 'backend' && !f.date));
   const todaysCheckins= (journalEntries|| []).filter(j => j.date === todayStr || (authMode !== 'backend' && !j.date));

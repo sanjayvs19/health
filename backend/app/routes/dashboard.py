@@ -13,6 +13,7 @@ from app.routes.food import format_food_response
 from app.services.ai_service import ai_service
 from app.services.weekly import weekly_activity, weekly_sleep, sleep_awareness_message
 from app.services.wellness_score import compute_and_store_wellness_score
+from app.utils import clock
 from app.utils.dependencies import get_current_user
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard Aggregation"])
@@ -29,7 +30,7 @@ def get_dashboard_data(
     - Integrated AI patterns and guidance
     """
     # 1. Wellness score computed from the user's own logs (null until the user has one — no fake seeds)
-    today = date.today()
+    today = clock.today()
     score_dict = compute_and_store_wellness_score(db, current_user.id, today)
 
     # 2. Activity status (null when the user has no record today - no fake seeds)
@@ -83,8 +84,8 @@ def get_dashboard_data(
     for f in food_records:
         food_list.append({
             "id": f"food-{f.id}",
-            "date": f.created_at.strftime("%Y-%m-%d"),
-            "timestamp": f.created_at.strftime("%b %d, %I:%M %p"),
+            "date": clock.to_local(f.created_at).strftime("%Y-%m-%d"),
+            "timestamp": clock.to_local(f.created_at).strftime("%b %d, %I:%M %p"),
             "title": f.title,
             "calories": f.calories,
             "protein": f.protein,
@@ -106,8 +107,8 @@ def get_dashboard_data(
     for j in journal_records:
         journal_list.append({
             "id": f"journal-{j.id}",
-            "date": j.created_at.strftime("%Y-%m-%d"),
-            "timestamp": j.created_at.strftime("%b %d, %I:%M %p"),
+            "date": clock.to_local(j.created_at).strftime("%Y-%m-%d"),
+            "timestamp": clock.to_local(j.created_at).strftime("%b %d, %I:%M %p"),
             "feeling": j.feeling,
             "feelingEmoji": j.feeling_emoji,
             "symptoms": j.symptoms,

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response, JSONResponse
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.sleep import SleepRecord
@@ -58,8 +59,7 @@ def fetch_user_data_for_range(
     ).order_by(SleepRecord.record_date.asc()).all()
 
     # Food logs
-    start_dt = datetime.combine(start_d, datetime.min.time())
-    end_dt = datetime.combine(end_d, datetime.max.time())
+    start_dt, end_dt = clock.day_bounds_utc(start_d, end_d)
     foods = db_session.query(FoodRecord).filter(
         FoodRecord.user_id == user_id,
         FoodRecord.created_at >= start_dt,
@@ -108,7 +108,7 @@ def fetch_user_data_for_range(
         "protein": f.protein,
         "carbs": f.carbs,
         "fat": f.fat,
-        "time": f.created_at.strftime("%I:%M %p") if f.created_at else "Logged",
+        "time": clock.to_local(f.created_at).strftime("%I:%M %p") if f.created_at else "Logged",
         "created_at": f.created_at.isoformat() if f.created_at else None,
         "suggestion": f.suggestion
     } for f in foods]
@@ -120,7 +120,7 @@ def fetch_user_data_for_range(
         "severity": c.severity,
         "duration": c.duration,
         "notes": c.notes,
-        "time": c.created_at.strftime("%I:%M %p") if c.created_at else "Logged",
+        "time": clock.to_local(c.created_at).strftime("%I:%M %p") if c.created_at else "Logged",
         "created_at": c.created_at.isoformat() if c.created_at else None
     } for c in checkins]
 
@@ -1092,7 +1092,7 @@ def get_weekly_report(
         if end_date:
             end_d = datetime.strptime(end_date, "%Y-%m-%d").date()
         else:
-            end_d = date.today()
+            end_d = clock.today()
 
         if start_date:
             start_d = datetime.strptime(start_date, "%Y-%m-%d").date()
@@ -1116,7 +1116,7 @@ def download_weekly_csv(
     if end_date:
         end_d = datetime.strptime(end_date, "%Y-%m-%d").date()
     else:
-        end_d = date.today()
+        end_d = clock.today()
 
     if start_date:
         start_d = datetime.strptime(start_date, "%Y-%m-%d").date()
@@ -1146,7 +1146,7 @@ def download_weekly_pdf(
     if end_date:
         end_d = datetime.strptime(end_date, "%Y-%m-%d").date()
     else:
-        end_d = date.today()
+        end_d = clock.today()
 
     if start_date:
         start_d = datetime.strptime(start_date, "%Y-%m-%d").date()
@@ -1176,7 +1176,7 @@ def download_weekly_json(
     if end_date:
         end_d = datetime.strptime(end_date, "%Y-%m-%d").date()
     else:
-        end_d = date.today()
+        end_d = clock.today()
 
     if start_date:
         start_d = datetime.strptime(start_date, "%Y-%m-%d").date()
