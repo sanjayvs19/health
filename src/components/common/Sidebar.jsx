@@ -63,16 +63,14 @@ export default function Sidebar() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: active
-                    ? 'linear-gradient(135deg, rgba(16,185,129,0.18) 0%, rgba(6,182,212,0.10) 100%)'
-                    : 'transparent',
+                  background: active ? 'rgba(255,255,255,0.22)' : 'transparent',
                   flexShrink: 0,
                   transition: 'background var(--transition-fast)',
                 }}>
                   <Icon
                     size={18}
                     strokeWidth={active ? 2.5 : 2}
-                    color={active ? 'var(--primary)' : 'var(--text-muted)'}
+                    color={active ? '#ffffff' : 'var(--text-muted)'}
                   />
                 </span>
                 <span>{label}</span>

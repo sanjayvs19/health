@@ -130,8 +130,35 @@ export function WellnessProvider({ children }) {
   // Function to refresh all dashboard data from FastAPI backend
   // Each refresh gets a number; a slow older answer must never overwrite a newer one.
   const dashboardRequestRef = useRef(0);
+  const lastScoreRef = useRef(null);      // score before the latest log, to tell the user what changed
+  const showToastRef = useRef(() => {});  // assigned once showToast exists below
 
-  const refreshDashboardFromBackend = useCallback(async () => {
+  // What the user should know after logging something in `area`.
+  const scoreChangeMessage = (before, after, area, activityNow) => {
+    const names = { activity: 'Activity', sleep: 'Sleep', nutrition: 'Meals', journal: 'Mood' };
+    const weights = { activity: 30, sleep: 35, nutrition: 25, journal: 10 };
+    if (before === null || before === undefined) return `📊 Wellness score is now ${after}`;
+    const diff = after - before;
+    if (diff !== 0) return `📊 Wellness score ${before} → ${after} (${diff > 0 ? '+' : ''}${diff})`;
+    if (area === 'activity' && activityNow && activityNow.steps >= activityNow.goal) {
+      return `📊 Score stays at ${after} - you already reached your step goal, so extra steps add nothing`;
+    }
+    return `📊 Score stays at ${after} - ${names[area] || 'this'} is ${weights[area] || 'part'}% of it and counts the last 7 days, so one log moves it only a little`;
+  };
+
+  // A save that did not reach the server must not look like it worked: say so,
+  // then reload what the server really has so the screen and the score agree with it.
+  const reportSaveFailure = (what, err) => {
+    const expired = err?.status === 401 || err?.status === 403;
+    showToastRef.current(
+      expired
+        ? `⚠️ Couldn't save your ${what} - please sign in again`
+        : `⚠️ Couldn't save your ${what} (${err?.message || 'server error'}). Please try again.`
+    );
+    if (!expired) setTimeout(() => refreshDashboardFromBackend(), 300);
+  };
+
+  const refreshDashboardFromBackend = useCallback(async (opts = {}) => {
     if (!tokenStorage.get()) return;
     const requestId = ++dashboardRequestRef.current;
     try {
@@ -149,6 +176,11 @@ export function WellnessProvider({ children }) {
             settings: data.user.settings && Object.keys(data.user.settings).length ? data.user.settings : prev.settings
           }));
         }
+        const newScore = data.wellnessScore?.score ?? 0;
+        if (opts.announce) {
+          showToastRef.current(scoreChangeMessage(lastScoreRef.current, newScore, opts.announce, data.activity));
+        }
+        lastScoreRef.current = newScore;
         setWellnessScore(data.wellnessScore || EMPTY_WELLNESS_SCORE);
         setActivity(data.activity || EMPTY_ACTIVITY);
         setSleep(data.sleep || EMPTY_SLEEP);
@@ -414,12 +446,16 @@ export function WellnessProvider({ children }) {
     return () => clearInterval(intervalId);
   }, [wakeNotificationsEnabled, sleep.wakeUp]);
 
+  const toastTimerRef = useRef(null);
   const showToast = (msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    // Restart the timer so an older toast can never hide a newer one.
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
-    }, 4000);
+    }, 4500);
   };
+  showToastRef.current = showToast;
 
   const toggleTheme = () => {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
@@ -457,9 +493,10 @@ export function WellnessProvider({ children }) {
           detected_items: meal.detectedItems || [],
           suggestion: meal.suggestion || ''
         });
-        await refreshDashboardFromBackend();
+        await refreshDashboardFromBackend({ announce: 'nutrition' });
       } catch (e) {
         console.warn("Backend food log sync failed:", e.message);
+        reportSaveFailure("meal", e);
       }
     }
   };
@@ -499,9 +536,10 @@ export function WellnessProvider({ children }) {
           duration: entry.duration,
           notes: entry.notes
         });
-        await refreshDashboardFromBackend();
+        await refreshDashboardFromBackend({ announce: 'journal' });
       } catch (e) {
         console.warn("Backend self-report sync failed:", e.message);
+        reportSaveFailure("check-in", e);
       }
     }
   };
@@ -528,9 +566,10 @@ export function WellnessProvider({ children }) {
           transcript,
           autoSaveJournal: true
         });
-        await refreshDashboardFromBackend();
+        await refreshDashboardFromBackend({ announce: 'journal' });
       } catch (e) {
         console.warn("Backend voice sync failed:", e.message);
+        reportSaveFailure("voice note", e);
       }
     }
   };
@@ -582,9 +621,10 @@ export function WellnessProvider({ children }) {
           rem_sleep: remSleep,
           light_sleep: lightSleep
         });
-        await refreshDashboardFromBackend();
+        await refreshDashboardFromBackend({ announce: 'sleep' });
       } catch (e) {
         console.warn("Backend sleep sync failed:", e.message);
+        reportSaveFailure("sleep", e);
       }
     }
   };
@@ -700,9 +740,10 @@ export function WellnessProvider({ children }) {
           distance_km: newKm,
           calories_burned: newCal
         });
-        await refreshDashboardFromBackend();
+        await refreshDashboardFromBackend({ announce: 'activity' });
       } catch (e) {
         console.warn("Backend activity sync failed:", e.message);
+        reportSaveFailure("steps", e);
       }
     }
   };

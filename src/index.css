@@ -764,6 +764,144 @@ img, video, canvas { max-width: 100%; }
     bottom: calc(76px + env(safe-area-inset-bottom)) !important;
     max-width: none !important;
   }
+  /* The score card inside the dashboard banner must never push past the screen edge */
+  .hero-score-card { flex-shrink: 1 !important; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .hero-score-card > div:last-child { min-width: 0; }
   /* Pop-ups fit the visible screen, not the layout viewport */
   [role="dialog"], .modal-content { max-height: 92dvh; overflow-y: auto; }
 }
+
+/* ═══════════════════════════════════════════
+   VISUAL REFRESH - bolder colour, depth and life
+═══════════════════════════════════════════ */
+:root {
+  --bg-app: #eaf0f7;
+  --shadow-card: 0 1px 2px rgba(15,23,42,0.05), 0 10px 28px -14px rgba(15,23,42,0.18);
+}
+[data-theme='dark'] {
+  --bg-app: #080c14;
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.4), 0 10px 28px -14px rgba(0,0,0,0.6);
+}
+
+/* Colourful aurora behind everything */
+body::before {
+  background:
+    radial-gradient(900px 520px at 88% -6%, rgba(16,185,129,0.24), transparent 62%),
+    radial-gradient(820px 540px at -6% 18%, rgba(6,182,212,0.20), transparent 62%),
+    radial-gradient(760px 620px at 72% 105%, rgba(139,92,246,0.18), transparent 62%),
+    radial-gradient(520px 420px at 8% 104%, rgba(251,191,36,0.16), transparent 62%);
+}
+[data-theme='dark'] body::before {
+  background:
+    radial-gradient(900px 520px at 88% -6%, rgba(16,185,129,0.20), transparent 62%),
+    radial-gradient(820px 540px at -6% 18%, rgba(6,182,212,0.16), transparent 62%),
+    radial-gradient(760px 620px at 72% 105%, rgba(139,92,246,0.18), transparent 62%),
+    radial-gradient(520px 420px at 8% 104%, rgba(251,191,36,0.07), transparent 62%);
+}
+
+/* Top bar and sidebar: a hint of brand colour */
+.app-header {
+  box-shadow: 0 1px 0 rgba(16,185,129,0.14), 0 12px 28px -20px rgba(15,23,42,0.35) !important;
+}
+.desktop-only-sidebar {
+  background: linear-gradient(185deg, color-mix(in srgb, #10b981 9%, var(--bg-surface)) 0%, var(--bg-surface) 38%, color-mix(in srgb, #8b5cf6 5%, var(--bg-surface)) 100%) !important;
+}
+
+/* Active menu item: solid brand colour, impossible to miss */
+.nav-item.active {
+  background: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #0891b2 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 10px 22px -8px rgba(16,185,129,0.65);
+}
+[data-theme='dark'] .nav-item.active {
+  background: linear-gradient(135deg, #059669 0%, #0f766e 55%, #0e7490 100%);
+  border-color: transparent;
+}
+.nav-item.active .nav-indicator { display: none; }
+.nav-item:hover:not(.active) { transform: translateX(3px); }
+
+/* Cards take the colour of what they are about */
+.action-card, .metric-card {
+  --card-accent: #10b981;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--card-accent) 13%, var(--bg-surface)) 0%, var(--bg-surface) 72%);
+  border-color: color-mix(in srgb, var(--card-accent) 24%, transparent);
+}
+.action-card:hover, .metric-card:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--card-accent) 55%, transparent);
+  box-shadow: 0 22px 38px -16px color-mix(in srgb, var(--card-accent) 60%, transparent), 0 2px 6px rgba(15,23,42,0.06);
+}
+.action-card::before { background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--card-accent) 22%, transparent), transparent 62%); }
+.metric-card::after {
+  height: 4px;
+  opacity: 1;
+  background: linear-gradient(90deg, var(--card-accent), color-mix(in srgb, var(--card-accent) 35%, #06b6d4));
+}
+.surface-card:hover { border-color: rgba(16,185,129,0.4); }
+
+/* Section labels get a little brand tick */
+.section-label::before {
+  content: '';
+  display: inline-block;
+  width: 18px; height: 3px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #10b981, #06b6d4);
+}
+
+/* Buttons: livelier gradient and a soft shine on hover */
+.btn-primary { background: linear-gradient(135deg, #10b981 0%, #0d9488 50%, #6366f1 130%); }
+.btn-primary:hover { background: linear-gradient(135deg, #059669 0%, #0f766e 50%, #4f46e5 130%); }
+
+/* Headings with a splash of gradient where they are used as page titles */
+.main-view-container h1 {
+  background: linear-gradient(100deg, var(--text-main) 0%, var(--text-main) 55%, #0d9488 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+/* ...but the dashboard greeting sits on a coloured banner and stays white */
+.main-view-container h1[style*="color: rgb(255, 255, 255)"] {
+  background: none;
+  -webkit-text-fill-color: initial;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-card:hover, .metric-card:hover, .nav-item:hover:not(.active) { transform: none; }
+}
+
+/* ── Landing page: colourful hero, tinted sections, lively feature cards ── */
+.landing-header + section { position: relative; isolation: isolate; }
+.landing-header + section::before {
+  content: '';
+  position: absolute;
+  inset: -30px -6% auto -6%;
+  height: 118%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(560px 360px at 18% 22%, rgba(16,185,129,0.28), transparent 70%),
+    radial-gradient(520px 380px at 86% 28%, rgba(99,102,241,0.22), transparent 70%),
+    radial-gradient(420px 300px at 55% 100%, rgba(251,191,36,0.18), transparent 70%);
+}
+#workflow {
+  background: linear-gradient(180deg, color-mix(in srgb, #10b981 9%, var(--bg-surface)) 0%, var(--bg-surface) 62%) !important;
+}
+#features div[style*="var(--bg-surface)"] {
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal), border-color var(--transition-normal);
+}
+#features div[style*="var(--bg-surface)"]:hover {
+  transform: translateY(-6px);
+  border-color: rgba(16,185,129,0.45) !important;
+  box-shadow: 0 24px 40px -18px rgba(16,185,129,0.45), 0 2px 6px rgba(15,23,42,0.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  #features div[style*="var(--bg-surface)"]:hover { transform: none; }
+}
+
+/* Score number in the banner badge: readable on both the light and dark card */
+.hero-score-number { color: var(--primary-dark); }
+[data-theme='dark'] .hero-score-number { color: #34d399; }

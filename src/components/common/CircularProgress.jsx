@@ -49,7 +49,7 @@ export default function CircularProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="var(--bg-subtle)"
+          stroke="rgba(148, 163, 184, 0.28)"
           strokeWidth={strokeWidth}
           fill="none"
         />

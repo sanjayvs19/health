@@ -116,9 +116,11 @@ export default function DashboardView() {
       <div style={{
         marginBottom: '32px',
         padding: '28px 30px',
-        background: 'linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(6,182,212,0.05) 50%, rgba(139,92,246,0.04) 100%)',
+        background: 'linear-gradient(125deg, #059669 0%, #0d9488 42%, #0891b2 78%, #6366f1 125%)',
         borderRadius: 'var(--radius-xl)',
-        border: '1px solid rgba(16,185,129,0.14)',
+        border: '1px solid rgba(255,255,255,0.18)',
+        boxShadow: '0 22px 44px -22px rgba(13,148,136,0.65)',
+        color: '#ffffff',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -132,45 +134,46 @@ export default function DashboardView() {
         <div style={{
           position: 'absolute', top: '-30px', right: '5%',
           width: '160px', height: '160px',
-          background: 'radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(255,255,255,0.28) 0%, transparent 70%)',
           borderRadius: '50%', pointerEvents: 'none',
         }} />
         <div style={{
           position: 'absolute', bottom: '-20px', left: '60%',
           width: '120px', height: '120px',
-          background: 'radial-gradient(circle, rgba(6,182,212,0.10) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(253,224,71,0.30) 0%, transparent 70%)',
           borderRadius: '50%', pointerEvents: 'none',
         }} />
 
         <div style={{ position: 'relative' }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)', marginBottom: '4px', letterSpacing: '0.04em' }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(255,255,255,0.88)', marginBottom: '4px', letterSpacing: '0.04em' }}>
             {greetEmoji} {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </div>
-          <h1 style={{ fontSize: '1.9rem', fontWeight: 900, margin: '0 0 4px', letterSpacing: '-0.03em' }}>
-            {greetText}, <span style={{ color: 'var(--primary)' }}>{firstName}</span>!
+          <h1 style={{ fontSize: '1.9rem', fontWeight: 900, margin: '0 0 4px', letterSpacing: '-0.03em', color: '#ffffff' }}>
+            {greetText}, <span style={{ color: '#fde68a' }}>{firstName}</span>!
           </h1>
-          <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
+          <p style={{ margin: 0, fontSize: '0.95rem', color: 'rgba(255,255,255,0.86)' }}>
             Here's your wellness snapshot for today.
           </p>
         </div>
 
         {/* Wellness score mini badge */}
-        <div style={{
+        <div className="hero-score-card" style={{
           display: 'flex',
           alignItems: 'center',
           gap: '14px',
           background: 'var(--bg-surface)',
+          color: 'var(--text-main)',
           borderRadius: 'var(--radius-lg)',
-          padding: '14px 18px',
-          border: '1px solid var(--border-subtle)',
-          boxShadow: 'var(--shadow-md)',
+          padding: '16px 20px',
+          border: '2px solid rgba(255,255,255,0.9)',
+          boxShadow: '0 0 0 4px rgba(255,255,255,0.22), 0 18px 34px -12px rgba(0,0,0,0.38)',
           flexShrink: 0,
         }}>
           <CircularProgress
             score={score}
             max={wellnessScore?.max || 100}
-            size={64}
-            strokeWidth={6}
+            size={76}
+            strokeWidth={7}
             status={wellnessScore?.status || (score > 0 ? 'Good' : 'Getting Started')}
             showLabel={false}
           />
@@ -178,7 +181,7 @@ export default function DashboardView() {
             <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Wellness Index
             </div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 900, fontFamily: 'var(--font-heading)', lineHeight: 1.1 }}>
+            <div className="hero-score-number" style={{ fontSize: '1.75rem', fontWeight: 900, fontFamily: 'var(--font-heading)', lineHeight: 1.1 }}>
               {score > 0 ? score : '--'}<span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>/100</span>
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -236,7 +239,7 @@ export default function DashboardView() {
                 key={card.id}
                 onClick={() => setActiveView(card.target)}
                 className="action-card"
-                style={{ animationDelay: `${i * 0.06}s`, animation: 'cardPop 0.4s var(--ease-spring) both', minHeight: '120px' }}
+                style={{ animationDelay: `${i * 0.06}s`, animation: 'cardPop 0.4s var(--ease-spring) both', minHeight: '120px', '--card-accent': card.color }}
               >
                 {/* Icon circle */}
                 <div style={{
@@ -310,7 +313,7 @@ export default function DashboardView() {
                   key={card.label}
                   className="metric-card"
                   onClick={() => setActiveView(card.target)}
-                  style={{ animationDelay: `${i * 0.07}s` }}
+                  style={{ animationDelay: `${i * 0.07}s`, '--card-accent': card.accent }}
                 >
                   {/* Accent glow corner */}
                   <div style={{
@@ -438,3 +441,4 @@ export default function DashboardView() {
     </div>
   );
 }
+
