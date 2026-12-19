@@ -21,6 +21,8 @@ Rules that keep it honest:
 """
 from __future__ import annotations
 
+import math
+import re
 from datetime import date, datetime, time, timedelta
 from typing import Dict, Optional
 
@@ -52,17 +54,23 @@ QUALITY_SCORES = {
 SEVERITY_SCORES = {"mild": 100, "moderate": 75, "high": 50, "severe": 40}
 
 POSITIVE_FEELINGS = {
-    "great", "good", "energized", "calm", "refreshed", "fresh",
-    "happy", "well", "positive", "rested",
+    "great", "good", "energized", "energised", "energetic", "calm", "refreshed", "fresh",
+    "happy", "well", "positive", "rested", "relaxed",
 }
 NEGATIVE_FEELINGS = {
-    "tired", "stressed", "low energy", "anxious", "sick", "unwell",
-    "sad", "irritable", "pain", "headache", "fatigue", "exhausted",
+    "tired", "stressed", "anxious", "sick", "unwell", "sad", "irritable", "pain", "pains",
+    "painful", "headache", "headaches", "fatigue", "fatigued", "exhausted", "drained",
+    "bad", "awful", "terrible", "dizzy", "nauseous", "worried",
 }
+NEGATORS = {"not", "no", "never", "without", "hardly", "barely", "aint"}
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
     return max(low, min(high, value))
+
+
+def _round(value: float) -> int:
+    return math.floor(value + 0.5)
 
 
 def _mean(values):
@@ -86,7 +94,7 @@ def _blend(performance: Optional[float], days_logged: int) -> Optional[int]:
     if performance is None:
         return None
     consistency = _clamp(days_logged / WINDOW_DAYS, 0.0, 1.0) * 100
-    return round(0.75 * performance + 0.25 * consistency)
+    return _round(0.75 * performance + 0.25 * consistency)
 
 
 def _sleep_duration_score(hours: float) -> float:
@@ -98,10 +106,27 @@ def _sleep_duration_score(hours: float) -> float:
 
 
 def _feeling_score(feeling: Optional[str]) -> float:
-    text = (feeling or "").strip().lower()
-    if any(word in text for word in NEGATIVE_FEELINGS):
+    """Score a free-text mood. Whole words only ("painting" is not "pain") and a
+    nearby "not"/"no"/"n't" flips the meaning ("not good" is bad, "no pain" is good)."""
+    text = (feeling or "").lower().replace("\u2019", "'")
+    tokens = re.findall(r"[a-z]+(?:'[a-z]+)?", text)
+    positive = negative = 0
+    for i, token in enumerate(tokens):
+        if token in POSITIVE_FEELINGS:
+            sentiment = 1
+        elif token in NEGATIVE_FEELINGS or (token == "low" and tokens[i + 1:i + 2] == ["energy"]):
+            sentiment = -1
+        else:
+            continue
+        if any(t in NEGATORS or t.endswith("n't") for t in tokens[max(0, i - 2):i]):
+            sentiment = -sentiment
+        if sentiment > 0:
+            positive += 1
+        else:
+            negative += 1
+    if negative and negative >= positive:
         return 55.0
-    if any(word in text for word in POSITIVE_FEELINGS):
+    if positive:
         return 100.0
     return 75.0
 
@@ -192,7 +217,7 @@ def _overall(subscores: Dict[str, Optional[int]]) -> Optional[int]:
     if not available:
         return None
     total_weight = sum(WEIGHTS[k] for k in available)
-    return round(sum(v * WEIGHTS[k] for k, v in available.items()) / total_weight)
+    return _round(sum(v * WEIGHTS[k] for k, v in available.items()) / total_weight)
 
 
 def _status(score: int) -> str:
