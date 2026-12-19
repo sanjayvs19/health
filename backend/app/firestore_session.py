@@ -127,19 +127,31 @@ class FirestoreQuery:
         return self
 
     def _candidates(self):
+        """Stored documents that may match. Each (collection, owner) is read from
+        Firestore once per request, so repeated queries are free (see FirestoreSession)."""
         from google.cloud.firestore_v1.base_query import FieldFilter
 
-        ref = self.session.client.collection(self.model.__tablename__)
-        for field in _PUSHDOWN_FIELDS:
+        table = self.model.__tablename__
+        field = value = None
+        for name in _PUSHDOWN_FIELDS:
             for c in self.criteria:
-                if c.left.key == field and c.operator is operators.eq:
-                    return ref.where(filter=FieldFilter(field, "==", _literal(c.right))).stream()
-        return ref.stream()
+                if c.left.key == name and c.operator is operators.eq:
+                    field, value = name, _literal(c.right)
+                    break
+            if field:
+                break
+
+        key = (table, field, value)
+        if key not in self.session._reads:
+            ref = self.session.client.collection(table)
+            stream = ref.where(filter=FieldFilter(field, "==", value)).stream() if field else ref.stream()
+            self.session._reads[key] = [snapshot.to_dict() for snapshot in stream]
+        return self.session._reads[key]
 
     def all(self):
         found = []
-        for snapshot in self._candidates():
-            obj = _from_data(self.model, snapshot.to_dict())
+        for data in self._candidates():
+            obj = _from_data(self.model, data)
             if all(_matches(obj, c) for c in self.criteria):
                 found.append(self.session._track(obj))
         # Sort by the last key first so earlier keys take priority.
@@ -163,6 +175,7 @@ class FirestoreQuery:
         for obj in matched:
             self.session._ref(obj).delete()
             self.session._forget(obj)
+        self.session._reads.clear()
         return len(matched)
 
     def update(self, changes, **_):
@@ -184,6 +197,7 @@ class FirestoreQuery:
             if run_atomic(self.session.client, self.session._ref(obj), change):
                 updated += 1
             self.session._forget(obj)
+        self.session._reads.clear()
         return updated
 
 
@@ -192,6 +206,7 @@ class FirestoreSession:
         self.client = client
         self._new = []
         self._loaded = {}  # (collection, key) -> (object, values as last saved)
+        self._reads = {}   # (collection, field, value) -> documents already read this request
 
     def query(self, model):
         return FirestoreQuery(self, model)
@@ -211,8 +226,15 @@ class FirestoreSession:
     def add(self, obj):
         self._new.append(obj)
 
+    def _invalidate(self, table):
+        """Forget cached reads of one collection after it was written to."""
+        for key in [k for k in self._reads if k[0] == table]:
+            del self._reads[key]
+
     def commit(self):
         pending, self._new = self._new, []
+        for obj in pending:
+            self._invalidate(obj.__tablename__)
         for obj in pending:
             for column in _columns(type(obj)):
                 default = column.default
@@ -233,6 +255,7 @@ class FirestoreSession:
                 current = _values(obj)
             self._ref(obj).set(current)
             self._loaded[identity] = (obj, current)
+            self._invalidate(obj.__tablename__)
 
     def _create(self, obj):
         from google.api_core.exceptions import AlreadyExists
@@ -258,6 +281,7 @@ class FirestoreSession:
                     snapshot.reference.delete()
         self._ref(obj).delete()
         self._forget(obj)
+        self._reads.clear()
 
     def refresh(self, obj):
         """Objects already hold what was written."""
@@ -268,3 +292,4 @@ class FirestoreSession:
     def close(self):
         self._new = []
         self._loaded = {}
+        self._reads = {}

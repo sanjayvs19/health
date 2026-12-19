@@ -21,7 +21,9 @@ import {
 import AuthModal from './AuthModal';
 
 export default function LandingPage() {
-  const { setActiveView, setIsAuth, theme, toggleTheme } = useWellness();
+  const { setActiveView, setIsAuth, theme, toggleTheme, isAuth, authMode } = useWellness();
+  // Signed in with a real account: never show Sign In / Create Account again.
+  const signedIn = isAuth && authMode === 'backend';
   const [authOpen, setAuthOpen] = useState(false);
   const [authStart, setAuthStart] = useState('login');
 
@@ -197,22 +199,35 @@ export default function LandingPage() {
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} color="#f59e0b" />}
           </button>
 
-          <button
-            onClick={() => openAuth('login')}
-            className="btn-secondary"
-            style={{ padding: '8px 18px', fontSize: '0.88rem' }}
-          >
-            Sign In
-          </button>
+          {signedIn ? (
+            <button
+              onClick={() => setActiveView('dashboard')}
+              className="btn-primary"
+              style={{ padding: '8px 20px', fontSize: '0.88rem' }}
+            >
+              <span>Open Dashboard</span>
+              <ArrowRight size={16} />
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => openAuth('login')}
+                className="btn-secondary"
+                style={{ padding: '8px 18px', fontSize: '0.88rem' }}
+              >
+                Sign In
+              </button>
 
-          <button
-            onClick={() => openAuth('signup')}
-            className="btn-primary"
-            style={{ padding: '8px 20px', fontSize: '0.88rem' }}
-          >
-            <Sparkles size={16} />
-            <span>Create Account</span>
-          </button>
+              <button
+                onClick={() => openAuth('signup')}
+                className="btn-primary"
+                style={{ padding: '8px 20px', fontSize: '0.88rem' }}
+              >
+                <Sparkles size={16} />
+                <span>Create Account</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -270,23 +285,25 @@ export default function LandingPage() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
             <button
-              onClick={() => openAuth('signup')}
+              onClick={() => (signedIn ? setActiveView('dashboard') : openAuth('signup'))}
               className="btn-primary"
               style={{ padding: '14px 30px', fontSize: '1.05rem' }}
             >
-              <span>Create Free Account</span>
+              <span>{signedIn ? 'Open Dashboard' : 'Create Free Account'}</span>
               <ArrowRight size={18} />
             </button>
 
-            <button
-              onClick={handleLaunchApp}
-              className="btn-secondary"
-              style={{ padding: '14px 28px', fontSize: '1.05rem' }}
-              title="Look around with sample data - nothing is saved"
-            >
-              <Play size={16} />
-              <span>Try the Demo</span>
-            </button>
+            {!signedIn && (
+              <button
+                onClick={handleLaunchApp}
+                className="btn-secondary"
+                style={{ padding: '14px 28px', fontSize: '1.05rem' }}
+                title="Look around with sample data - nothing is saved"
+              >
+                <Play size={16} />
+                <span>Try the Demo</span>
+              </button>
+            )}
 
             <a
               href="#features"
@@ -664,11 +681,11 @@ export default function LandingPage() {
           </p>
 
           <button
-            onClick={() => openAuth('signup')}
+            onClick={() => (signedIn ? setActiveView('dashboard') : openAuth('signup'))}
             className="btn-primary"
             style={{ padding: '12px 28px', fontSize: '0.95rem' }}
           >
-            <span>Create Your Free Account</span>
+            <span>{signedIn ? 'Open Your Dashboard' : 'Create Your Free Account'}</span>
             <ArrowRight size={16} />
           </button>
         </div>

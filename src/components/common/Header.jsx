@@ -89,10 +89,10 @@ export default function Header() {
 
         {/* Landing page link */}
         <button
-          onClick={() => setActiveView('landing')}
+          onClick={() => setActiveView('dashboard')}
           className="btn-secondary"
           style={{ padding: '6px 14px', fontSize: '0.82rem', gap: '6px', minHeight: 'unset', height: '36px' }}
-          title="Landing page"
+          title="Home"
         >
           <Home size={14} />
           <span className="hide-on-mobile">Home</span>

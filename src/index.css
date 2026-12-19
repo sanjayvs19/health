@@ -120,6 +120,9 @@ html {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   line-height: 1.55;
   overflow-x: hidden;
   background-color: var(--bg-app);
@@ -736,4 +739,31 @@ img, video, canvas { max-width: 100%; }
 @media (max-width: 600px) {
   .app-header { padding: 0 12px !important; }
   .app-header-controls { gap: 6px !important; }
+}
+
+/* ── Phone polish: notches, home bars, iOS zoom, thumb-sized taps ── */
+@media (max-width: 720px) {
+  /* iOS Safari zooms the whole page when a field under 16px is focused */
+  input, select, textarea { font-size: 16px !important; }
+  /* Keep the fixed bottom bar clear of the home indicator and content clear of the bar */
+  .mobile-only-nav {
+    height: calc(64px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+  .app-header, .landing-header {
+    padding-left: max(12px, env(safe-area-inset-left)) !important;
+    padding-right: max(12px, env(safe-area-inset-right)) !important;
+  }
+  /* Comfortable tap targets */
+  .icon-btn, .app-theme-btn { min-width: 40px; min-height: 40px; }
+  button, .btn-primary, .btn-secondary { touch-action: manipulation; }
+  /* Toasts sit above the bottom bar and never run off the screen */
+  .app-toast {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    max-width: none !important;
+  }
+  /* Pop-ups fit the visible screen, not the layout viewport */
+  [role="dialog"], .modal-content { max-height: 92dvh; overflow-y: auto; }
 }

@@ -108,7 +108,7 @@ function AppContent() {
             display: none !important;
           }
           .main-view-container {
-            padding: 20px 16px 88px !important;
+            padding: 20px 16px calc(88px + env(safe-area-inset-bottom)) !important;
           }
         }
       `}</style>
@@ -118,7 +118,7 @@ function AppContent() {
 
 function Toast({ message }) {
   return (
-    <div style={{
+    <div className="app-toast" style={{
       position: 'fixed',
       bottom: '24px',
       right: '24px',

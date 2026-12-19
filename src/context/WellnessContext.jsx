@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   INITIAL_USER,
   EMPTY_USER,
@@ -128,10 +128,15 @@ export function WellnessProvider({ children }) {
   const [notifications, setNotifications] = useState(() => loadState('notifications', isScopedSession() ? EMPTY_NOTIFICATIONS : INITIAL_NOTIFICATIONS));
 
   // Function to refresh all dashboard data from FastAPI backend
+  // Each refresh gets a number; a slow older answer must never overwrite a newer one.
+  const dashboardRequestRef = useRef(0);
+
   const refreshDashboardFromBackend = useCallback(async () => {
     if (!tokenStorage.get()) return;
+    const requestId = ++dashboardRequestRef.current;
     try {
       const data = await api.dashboard.get();
+      if (requestId !== dashboardRequestRef.current) return;
       if (data) {
         if (data.user) {
           setUser(prev => ({
