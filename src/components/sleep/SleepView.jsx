@@ -405,7 +405,7 @@ export default function SleepView() {
               <input
                 type="number"
                 min="0"
-                max="24"
+                max="16"
                 step="0.5"
                 value={form.hours}
                 onChange={(e) => setForm({ ...form, hours: e.target.value })}

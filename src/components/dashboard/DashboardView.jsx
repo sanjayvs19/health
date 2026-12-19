@@ -184,6 +184,30 @@ export default function DashboardView() {
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               {score > 0 ? (wellnessScore?.status || 'Good') : 'No logs yet'}
             </div>
+            {score > 0 && (
+              <div
+                title="Your score blends the last 7 days of logs, so it moves gradually instead of starting from zero each day. Each area counts for how well you did and how many of the 7 days you logged it."
+                style={{ marginTop: '6px', maxWidth: '230px' }}
+              >
+                <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '4px' }}>
+                  Blends your last 7 days
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  {[['Activity', 'activity'], ['Sleep', 'sleep'], ['Meals', 'nutrition'], ['Mood', 'journal']].map(([label, key]) => {
+                    const v = wellnessScore?.subScores?.[key];
+                    return (
+                      <span key={key} style={{
+                        fontSize: '0.64rem', fontWeight: 700, padding: '2px 7px', borderRadius: '999px',
+                        background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)',
+                        color: v ? 'var(--text-secondary)' : 'var(--text-muted)'
+                      }}>
+                        {label} {v ? v : '–'}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
