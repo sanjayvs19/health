@@ -146,7 +146,7 @@ def fetch_user_data_for_range(
         | {clock.local_date(f.created_at) for f in foods if f.created_at}
         | {clock.local_date(c.created_at) for c in checkins if c.created_at}
     )
-    for day in sorted(d for d in logged_days if d and d not in saved_days and d <= clock.today()):
+    for day in sorted(d for d in logged_days if d and d not in saved_days):
         computed = compute_wellness_score(db_session, user_id, day)
         if computed is None:
             continue

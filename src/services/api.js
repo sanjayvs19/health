@@ -188,7 +188,8 @@ export const api = {
     downloadFile: async (path, defaultFilename) => {
       const url = `${BASE_URL}${path}`;
       const token = tokenStorage.get();
-      const headers = {};
+      // Same day-of-the-user header as every other request, or the report is built for the server's UTC day.
+      const headers = { 'X-UTC-Offset': String(utcOffsetMinutes()) };
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
