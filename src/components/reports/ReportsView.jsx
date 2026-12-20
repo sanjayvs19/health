@@ -466,6 +466,18 @@ export default function ReportsView() {
           </div>
         ` : ''}
 
+        ${data.has_data && data.food && data.food.meals && data.food.meals.length ? `
+          <div class="section">
+            <h3>Food &amp; Nutrition</h3>
+            <table>
+              <tr><th>Time</th><th>Meal</th><th>Calories (kcal)</th><th>Protein (g)</th><th>Carbs (g)</th><th>Fat (g)</th></tr>
+              ${data.food.meals.map(m => `<tr><td>${m.time || ''}</td><td>${m.name || 'Meal'}</td><td>${Math.round(m.calories || 0)}</td><td>${Math.round(m.protein || 0)}</td><td>${Math.round(m.carbs || 0)}</td><td>${Math.round(m.fat || 0)}</td></tr>`).join('')}
+              ${data.food.totals ? `<tr style="font-weight:700;background:#ecfdf5"><td></td><td>Total</td><td>${Math.round(data.food.totals.calories || 0)}</td><td>${Math.round(data.food.totals.protein_g || 0)}</td><td>${Math.round(data.food.totals.carbs_g || 0)}</td><td>${Math.round(data.food.totals.fat_g || 0)}</td></tr>` : ''}
+            </table>
+            <p class="meta">kcal = calories (the energy in food). Protein builds muscle, carbohydrates give quick energy, fat gives lasting energy. Values are estimates from your meal logs.</p>
+          </div>
+        ` : ''}
+
         <div class="disclaimer">
           <p><strong>Disclaimer:</strong> ${data.disclaimer}</p>
           <p>Generated at: ${data.generated_at}</p>

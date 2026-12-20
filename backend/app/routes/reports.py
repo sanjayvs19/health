@@ -10,6 +10,7 @@ from fastapi.responses import Response, JSONResponse
 from sqlalchemy.orm import Session
 
 from app.utils import clock
+from app.services.wellness_score import compute_wellness_score
 from app.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.sleep import SleepRecord
@@ -135,6 +136,34 @@ def fetch_user_data_for_range(
         "journal_subscore": w.journal_subscore,
         "created_at": w.created_at.isoformat() if w.created_at else None
     } for w in wellness]
+
+    # A day only has a saved score if the dashboard was opened that day. Reports should not
+    # say "Not recorded" for a day that has logs, so work the score out for those days.
+    saved_days = {clock.local_date(w.created_at) for w in wellness if w.created_at}
+    logged_days = (
+        {a.record_date for a in activities}
+        | {sl.record_date for sl in sleeps}
+        | {clock.local_date(f.created_at) for f in foods if f.created_at}
+        | {clock.local_date(c.created_at) for c in checkins if c.created_at}
+    )
+    for day in sorted(d for d in logged_days if d and d not in saved_days and d <= clock.today()):
+        computed = compute_wellness_score(db_session, user_id, day)
+        if computed is None:
+            continue
+        sub = computed["subScores"]
+        wellness_list.append({
+            "score": computed["score"],
+            "max_score": computed["max"],
+            "status": computed["status"],
+            "trend": computed["trend"],
+            "activity_subscore": sub["activity"],
+            "sleep_subscore": sub["sleep"],
+            "nutrition_subscore": sub["nutrition"],
+            "journal_subscore": sub["journal"],
+            "created_at": datetime.combine(day, datetime.max.time()).isoformat(),
+            "computed": True,
+        })
+    wellness_list.sort(key=lambda w: w["created_at"] or "")
 
     return {
         "activities": act_list,
@@ -508,7 +537,10 @@ def generate_monthly_report_data(
         },
         "food": {
             "total_meals_logged": len(foods),
-            "average_calories": int(sum(f.get("calories", 0) for f in foods) / len(foods)) if foods else None
+            "average_calories": int(sum(f.get("calories", 0) for f in foods) / len(foods)) if foods else None,
+            "average_protein_g": int(sum(f.get("protein", 0) for f in foods) / len(foods)) if foods else None,
+            "average_carbs_g": int(sum(f.get("carbs", 0) for f in foods) / len(foods)) if foods else None,
+            "average_fat_g": int(sum(f.get("fat", 0) for f in foods) / len(foods)) if foods else None
         },
         "journal": {
             "total_checkins": len(checkins)
@@ -727,6 +759,64 @@ def generate_monthly_csv(report: Dict[str, Any]) -> str:
 # PDF Generation (ReportLab or Robust Pure-Python PDF Fallback)
 # ==============================================================================
 
+def _num(value) -> str:
+    """A tidy number: 612.0 -> 612, 18.5 -> 18.5, None -> 0."""
+    try:
+        f = float(value or 0)
+    except (TypeError, ValueError):
+        return "0"
+    return str(int(round(f))) if abs(f - round(f)) < 0.05 else f"{f:.1f}"
+
+
+def _macro_split(protein, carbs, fat) -> Optional[Dict[str, int]]:
+    """Share of calories coming from protein / carbs / fat, in whole percent."""
+    p, c, f = (protein or 0) * 4, (carbs or 0) * 4, (fat or 0) * 9
+    total = p + c + f
+    if total <= 0:
+        return None
+    return {"protein": round(p / total * 100), "carbs": round(c / total * 100), "fat": round(f / total * 100)}
+
+
+def plain_words_summary(report: Dict[str, Any]) -> List[str]:
+    """A few everyday-language sentences so anyone can read the report at a glance."""
+    lines: List[str] = []
+    ws = report.get("wellness_summary") or {}
+    score = ws.get("score")
+    if score:
+        lines.append(f"Your wellness score was {score} out of 100 ({ws.get('status', 'Good')}). "
+                     "85 and above is Excellent, 70-84 Good, 55-69 Fair, below 55 needs attention.")
+    summ = report.get("weekly_summary") or {}
+    avg = summ.get("average_score") or (report.get("monthly_overview") or {}).get("average_wellness_score")
+    if avg:
+        lines.append(f"Your average wellness score was {avg} out of 100.")
+
+    act = report.get("activity") or report.get("activity_summary") or {}
+    if act.get("steps") is not None:
+        lines.append(f"You walked {act['steps']:,} steps"
+                     + (f" and stayed active for {act['active_minutes']} minutes." if act.get("active_minutes") else "."))
+    elif act.get("average_daily_steps"):
+        lines.append(f"On average you walked {act['average_daily_steps']:,} steps a day.")
+
+    sl = report.get("sleep") or report.get("sleep_summary") or {}
+    if sl.get("duration"):
+        lines.append(f"You slept {sl['duration']}" + (f" ({sl['quality']} quality)." if sl.get("quality") else "."))
+    elif sl.get("average_sleep_duration_formatted") or sl.get("average_sleep_formatted"):
+        lines.append(f"You slept {sl.get('average_sleep_duration_formatted') or sl.get('average_sleep_formatted')} a night on average.")
+
+    fd = report.get("food") or {}
+    totals = fd.get("totals")
+    if totals and fd.get("meals_logged"):
+        lines.append(f"You logged {fd['meals_logged']} meal{'s' if fd['meals_logged'] != 1 else ''}, about "
+                     f"{_num(totals['calories'])} calories (kcal) in total: {_num(totals['protein_g'])} g protein, "
+                     f"{_num(totals['carbs_g'])} g carbohydrates and {_num(totals['fat_g'])} g fat.")
+    elif report.get("food_summary", {}).get("meals_logged"):
+        fs = report["food_summary"]
+        lines.append(f"You logged {fs['meals_logged']} meals, about {_num(fs.get('average_calories'))} calories (kcal) per meal.")
+    elif report.get("food", {}).get("total_meals_logged"):
+        lines.append(f"You logged {report['food']['total_meals_logged']} meals this month.")
+    return lines
+
+
 def generate_pdf_report(report: Dict[str, Any]) -> bytes:
     """
     Generate professional wellness report PDF.
@@ -735,7 +825,7 @@ def generate_pdf_report(report: Dict[str, Any]) -> bytes:
     try:
         from reportlab.lib.pagesizes import letter
         from reportlab.lib import colors
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, KeepTogether
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
         buffer = io.BytesIO()
@@ -801,6 +891,14 @@ def generate_pdf_report(report: Dict[str, Any]) -> bytes:
             doc.build(elements)
             buffer.seek(0)
             return buffer.getvalue()
+
+        # Plain-language overview for anyone reading the report
+        overview = plain_words_summary(report)
+        if overview:
+            elements.append(Paragraph("In plain words", h2_style))
+            for line in overview:
+                elements.append(Paragraph(f"&bull; {line}", body_style))
+            elements.append(Spacer(1, 8))
 
         # Wellness summary section
         if "wellness_summary" in report:
@@ -879,6 +977,84 @@ def generate_pdf_report(report: Dict[str, Any]) -> bytes:
             elements.append(t_sl)
             elements.append(Spacer(1, 10))
 
+        grid = [
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+        ]
+
+        # Food & nutrition
+        fd = report.get("food")
+        if fd and fd.get("meals"):
+            food_block = [Paragraph("Food & Nutrition", h2_style)]
+            meal_rows = [["Time", "Meal", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"]]
+            for m in fd["meals"]:
+                meal_rows.append([
+                    str(m.get("time") or ""), str(m.get("name") or "Meal")[:32],
+                    _num(m.get("calories")), _num(m.get("protein")), _num(m.get("carbs")), _num(m.get("fat")),
+                ])
+            totals = fd.get("totals") or {}
+            meal_rows.append(["", "Total", _num(totals.get("calories")), _num(totals.get("protein_g")),
+                              _num(totals.get("carbs_g")), _num(totals.get("fat_g"))])
+            t_food = Table(meal_rows, colWidths=[55, 150, 90, 70, 65, 55])
+            t_food.setStyle(TableStyle(grid + [
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#ecfdf5')),
+                ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+            ]))
+            food_block.append(t_food)
+            split = _macro_split(totals.get("protein_g"), totals.get("carbs_g"), totals.get("fat_g"))
+            if split:
+                food_block.append(Spacer(1, 4))
+                food_block.append(Paragraph(
+                    f"Where the calories came from: protein {split['protein']}%, carbohydrates {split['carbs']}%, "
+                    f"fat {split['fat']}%. A balanced day is roughly 15-35% protein, 45-60% carbs and 20-35% fat.", body_style))
+            food_block.append(Paragraph(
+                "kcal = calories (the energy in food). Protein builds and repairs muscle, carbohydrates give quick energy, "
+                "fat gives lasting energy. Values are estimates from your meal logs and photos.", disclaimer_style))
+            food_block.append(Spacer(1, 10))
+            elements.append(KeepTogether(food_block))
+        else:
+            fs = report.get("food_summary")
+            if fs and fs.get("meals_logged"):
+                elements.append(Paragraph("Food & Nutrition", h2_style))
+                rows = [["Metric (average per meal)", "Value"],
+                        ["Meals logged", str(fs["meals_logged"])],
+                        ["Calories", f"{_num(fs.get('average_calories'))} kcal"],
+                        ["Protein", f"{_num(fs.get('average_protein_g'))} g"],
+                        ["Carbohydrates", f"{_num(fs.get('average_carbs_g'))} g"],
+                        ["Fat", f"{_num(fs.get('average_fat_g'))} g"]]
+                t_fs = Table(rows, colWidths=[200, 300]); t_fs.setStyle(TableStyle(grid))
+                elements.append(t_fs)
+                elements.append(Spacer(1, 10))
+            elif (report.get("food") or {}).get("total_meals_logged"):
+                mf = report["food"]
+                elements.append(Paragraph("Food & Nutrition", h2_style))
+                rows = [["Metric (average per meal)", "Value"],
+                        ["Meals logged", str(mf["total_meals_logged"])],
+                        ["Calories", f"{_num(mf.get('average_calories'))} kcal"],
+                        ["Protein", f"{_num(mf.get('average_protein_g'))} g"],
+                        ["Carbohydrates", f"{_num(mf.get('average_carbs_g'))} g"],
+                        ["Fat", f"{_num(mf.get('average_fat_g'))} g"]]
+                t_mf = Table(rows, colWidths=[200, 300]); t_mf.setStyle(TableStyle(grid))
+                elements.append(t_mf)
+                elements.append(Spacer(1, 10))
+
+        # How you felt (daily check-ins)
+        jn = report.get("journal")
+        if jn and jn.get("entries"):
+            elements.append(Paragraph("How You Felt", h2_style))
+            rows = [["Time", "Feeling", "Symptoms", "Severity"]]
+            for c in jn["entries"]:
+                symptoms = c.get("symptoms")
+                if isinstance(symptoms, (list, tuple)):
+                    symptoms = ", ".join(str(x) for x in symptoms)
+                rows.append([str(c.get("time") or ""), str(c.get("feeling") or "-"), str(symptoms or "None")[:40], str(c.get("severity") or "-")])
+            t_jn = Table(rows, colWidths=[60, 120, 220, 80]); t_jn.setStyle(TableStyle(grid))
+            elements.append(t_jn)
+            elements.append(Spacer(1, 10))
+
         # Disclaimer
         elements.append(Spacer(1, 14))
         elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#e2e8f0'), spaceAfter=8))
@@ -938,8 +1114,19 @@ def generate_pure_python_pdf(report: Dict[str, Any]) -> bytes:
         fd = report.get("food") or report.get("food_summary")
         if fd:
             lines.append("")
-            lines.append("[NUTRITION]")
+            lines.append("[FOOD AND NUTRITION]")
             lines.append(f"  Meals Logged: {fd.get('meals_logged', fd.get('total_meals_logged', 0))}")
+            for m in fd.get("meals") or []:
+                lines.append(f"  {m.get('time', '')} {str(m.get('name', 'Meal'))[:28]}: {_num(m.get('calories'))} kcal, "
+                             f"protein {_num(m.get('protein'))} g, carbs {_num(m.get('carbs'))} g, fat {_num(m.get('fat'))} g")
+            if fd.get("totals"):
+                t = fd["totals"]
+                lines.append(f"  TOTAL: {_num(t.get('calories'))} kcal, protein {_num(t.get('protein_g'))} g, "
+                             f"carbs {_num(t.get('carbs_g'))} g, fat {_num(t.get('fat_g'))} g")
+            for key, label in (("average_calories", "Avg calories (kcal)"), ("average_protein_g", "Avg protein (g)"),
+                               ("average_carbs_g", "Avg carbs (g)"), ("average_fat_g", "Avg fat (g)")):
+                if fd.get(key) is not None:
+                    lines.append(f"  {label}: {_num(fd[key])}")
 
     lines.append("")
     lines.append("----------------------------------------------------------------")
