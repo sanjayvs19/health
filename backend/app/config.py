@@ -70,7 +70,7 @@ class Settings:
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development").strip().lower()
 
     ALGORITHM: str = os.getenv("ALGORITHM", "HS256")
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "43200"))
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))
 
     # Directory with the built frontend (``npm run build``). When it exists the
     # API serves the website too, so the whole app lives on a single URL.

@@ -22,10 +22,15 @@ const API_NOT_CONFIGURED_MSG =
   'The HealthSnap backend is not connected to this website yet. The site owner needs to deploy the API ' +
   '(e.g. on Render) and set the VITE_API_URL repository variable. Demo Mode still works.';
 
+// The sign-in lives in sessionStorage on purpose: reloading keeps you signed in, but closing
+// the browser or tab signs you out, so reopening the site asks you to sign in again.
+// (Older versions kept it in localStorage; drop that copy so nobody stays signed in forever.)
+try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ }
+
 export const tokenStorage = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY)
+  get: () => sessionStorage.getItem(TOKEN_KEY),
+  set: (token) => sessionStorage.setItem(TOKEN_KEY, token),
+  clear: () => sessionStorage.removeItem(TOKEN_KEY)
 };
 
 async function request(endpoint, options = {}) {
