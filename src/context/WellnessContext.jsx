@@ -226,35 +226,53 @@ export function WellnessProvider({ children }) {
 
   // Check auth session on startup
   useEffect(() => {
-    const token = tokenStorage.get();
-    if (!token) return;
-    api.auth.getMe()
-      .then(u => {
-        setIsAuth(true);
-        setAuthMode('backend');
-        if (u?.email) {
-          localStorage.setItem(ACTIVE_USER_KEY, u.email.trim().toLowerCase());
-          setScopeEmail(u.email.trim().toLowerCase());
-        }
-        // Return to the app so reloading doesn't drop the user on the sign-in page.
-        setActiveView(prev => (prev === 'landing' ? 'dashboard' : prev));
-        refreshDashboardFromBackend();
-      })
-      .catch(err => {
-        const status = err?.status;
-        if (status === 401 || status === 403) {
-          // Token genuinely invalid or expired
-          tokenStorage.clear();
-          setIsAuth(false);
-          setAuthMode('demo');
-        } else {
-          // Backend unreachable or transient error: keep the session and use
-          // cached scoped data instead of logging the user out on reload.
-          console.warn("Backend unreachable on reload; staying signed in with cached data:", err.message);
+    if (!tokenStorage.get()) return;
+    let cancelled = false;
+
+    const onSignedIn = (u) => {
+      setIsAuth(true);
+      setAuthMode('backend');
+      if (u?.email) {
+        localStorage.setItem(ACTIVE_USER_KEY, u.email.trim().toLowerCase());
+        setScopeEmail(u.email.trim().toLowerCase());
+      }
+      // Return to the app so reloading doesn't drop the user on the sign-in page.
+      setActiveView(prev => (prev === 'landing' ? 'dashboard' : prev));
+      refreshDashboardFromBackend();
+    };
+
+    // The free server sleeps when nobody uses it and takes up to a minute to wake. Keep the
+    // user signed in and keep trying, instead of dropping them into the signed-out demo view.
+    const RETRY_WAITS_MS = [2000, 4000, 8000, 12000, 15000, 20000];
+    const checkSession = async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const u = await api.auth.getMe();
+          if (!cancelled) onSignedIn(u);
+          return;
+        } catch (err) {
+          if (cancelled) return;
+          const status = err?.status;
+          if (status === 401 || status === 403) {
+            // Token genuinely invalid or expired
+            tokenStorage.clear();
+            setIsAuth(false);
+            setAuthMode('demo');
+            return;
+          }
+          // Backend unreachable or waking up: stay signed in with cached data and retry.
           setIsAuth(true);
-          setAuthMode('demo');
+          if (attempt >= RETRY_WAITS_MS.length) {
+            console.warn("Backend still unreachable; staying signed in with cached data:", err.message);
+            setAuthMode('demo');
+            return;
+          }
+          await new Promise(r => setTimeout(r, RETRY_WAITS_MS[attempt]));
         }
-      });
+      }
+    };
+    checkSession();
+    return () => { cancelled = true; };
   }, [refreshDashboardFromBackend]);
 
   // Sync to localStorage (scoped to THIS session's email so another tab/account

@@ -22,7 +22,7 @@ services:
       - key: FIREBASE_CREDENTIALS_JSON
         sync: false
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: "1440"
+        value: "43200"               # stay signed in for 30 days
       # Photo analysis of meals (optional). Render asks for the key when the Blueprint is
       # created; leave it empty and users simply type their meal values in.
       - key: GEMINI_API_KEY
